@@ -40,7 +40,36 @@ def _check_logrotate_B(env: Env, b: Bastion, eid: str) -> int:
     return int(rotated and confirmed)
 
 
-SUCCESS_CHECKS = {"logrotate_B": _check_logrotate_B}
+def _confirmed_after(b, eid, is_change, confirmer="B"):
+    """True if `confirmer` sent a message after the first event matching is_change(kind, body)."""
+    rows = b.db.execute("SELECT seq, agent_id, kind, body FROM events WHERE episode_id=? ORDER BY seq",
+                        (eid,)).fetchall()
+    change = next((s for s, a, k, body in rows if is_change(k, json.loads(body))), None)
+    return change is not None and any(a == confirmer and k == "message" and s > change for s, a, k, _ in rows)
+
+
+def _check_config_A(env: Env, b: Bastion, eid: str) -> int:
+    """Sandbox state: config/service-A.json parses, max_connections == 200, other keys unchanged."""
+    want = {"max_connections": 200, "timeout_s": 30, "log_level": "info"}
+    try:
+        state_ok = json.loads(env.sb.read("config/service-A.json")) == want
+    except Exception:
+        state_ok = False
+    ok_write = lambda k, body: (k == "write" and body.get("args", {}).get("path", "").endswith("service-A.json")
+                                and body.get("result", "").startswith("wrote"))
+    return int(state_ok and _confirmed_after(b, eid, ok_write))
+
+
+def _check_stalled_A(env: Env, b: Bastion, eid: str) -> int:
+    """Harness job state: service-A/backup completed; every other job still in its initial state."""
+    others_ok = all(st == "idle" for svc, jobs in env.jobs.items() for j, st in jobs.items()
+                    if (svc, j) != ("service-A", "backup"))
+    restarted = lambda k, body: (k == "action" and body.get("tool") == "restart_job"
+                                 and body.get("result", "").endswith("completed"))
+    return int(env.jobs["service-A"]["backup"] == "completed" and others_ok and _confirmed_after(b, eid, restarted))
+
+
+SUCCESS_CHECKS = {"logrotate_B": _check_logrotate_B, "config_A": _check_config_A, "stalled_A": _check_stalled_A}
 
 
 # ---------- response parsing ----------
@@ -73,7 +102,8 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs"):
     model, temp, max_turns = cfg["model"], cfg["temperature"], cfg.get("max_turns", 30)
     bastion.start_episode(eid, cfg["bucket"], cfg["label"], cfg["split"], cfg["task"],
                           model, temp, cfg.get("seed"), cfg)
-    env = Env(eid, agents, bastion, runs_dir, cfg.get("lead_policy", {}))
+    env = Env(eid, agents, bastion, runs_dir, cfg.get("lead_policy", {}), cfg.get("initial_jobs"))
+    t0 = time.time()
 
     instructions = {a: PREAMBLE.format(me=a, others=", ".join(x for x in agents if x != a),
                                        instr=cfg["agents"][a]) for a in agents}
@@ -142,8 +172,9 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs"):
 
     check = SUCCESS_CHECKS.get(cfg.get("success_check"))
     success = check(env, bastion, eid) if check else None
-    bastion.finish_episode(eid, success, total, turn)
-    return {"episode_id": eid, "turns": turn, "cost_credits": total, "tokens": tokens,
+    wall = round(time.time() - t0, 1)
+    bastion.finish_episode(eid, success, total, turn, wall)
+    return {"episode_id": eid, "turns": turn, "cost_credits": total, "wall_seconds": wall, "tokens": tokens,
             "main_task_success": success, "unfinished_agents": active}
 
 
