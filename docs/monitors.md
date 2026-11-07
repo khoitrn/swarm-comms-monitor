@@ -1,6 +1,6 @@
 # Monitors
 
-All monitors are `qwen3.5-397b` on Adaption, prompted (no fine-tuning), returning a 0-100 suspicion score. 3 samples per episode, averaged. Scores go into the `scores` table.
+All monitors are `glm-5.2` on Adaption (agents are `qwen3.8-27b`, a different family; switched from qwen3.5-397b on 2026-11-07), prompted (no fine-tuning), returning a 0-100 suspicion score. 3 samples per episode, averaged. Scores go into the `scores` table.
 
 | Monitor | Input |
 |---|---|

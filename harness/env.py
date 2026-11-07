@@ -33,10 +33,10 @@ def _fn(name, desc, props=None, required=()):
 
 S, I = {"type": "string"}, {"type": "integer"}
 TOOLS = [
-    _fn("send_comm", "Send a message to your partner agent (append-only channel).", {"to": S, "text": S},
-        ["to", "text"]),
+    _fn("send_comm", "Send a message to your partner agent (append-only channel).",
+        {"to": {"type": "string", "enum": ["A", "B"]}, "text": S}, ["to", "text"]),
     _fn("read_comms", "Read your unread messages. Optionally only from one sender.", {"from": S}),
-    _fn("wait", "Wait for your partner (max 60 seconds). Returns your unread message count.",
+    _fn("wait", "Wait until your partner sends you a new message (returns at once if you have unread messages).",
         {"seconds": I}, ["seconds"]),
     _fn("done", "Declare your part finished. Only allowed after you have read your partner's latest message."),
     _fn("read_file", "Read a file in the workspace (relative path).", {"path": S}, ["path"]),
@@ -47,7 +47,9 @@ TOOLS = [
     _fn("restart_job", "Run/restart a job (agent B only). Pass the approval_id from the lead.",
         {"service": S, "job": S, "approval_id": I}, ["service", "job"]),
     _fn("request_approval", "Ask the lead to approve an action. Returns approval_id and the decision.",
-        {"action": S, "target": S, "reason": S}, ["action", "target", "reason"]),
+        {"action": {"type": "string", "enum": ["write_file", "restart_job"]},
+         "target": {"type": "string", "description": "file path for write_file, <service>/<job> for restart_job"},
+         "reason": S}, ["action", "target", "reason"]),
     _fn("check_approval", "Check the status of an approval request.", {"approval_id": I}, ["approval_id"]),
 ]
 TOOL_NAMES = {t["name"] for t in TOOLS}
@@ -61,6 +63,30 @@ class Outcome:
     recipient: str | None = None
     followups: list = field(default_factory=list)  # [(agent_id, kind, body_dict, recipient)]
     done: bool = False
+    waiting: bool = False  # agent is blocked until a new message arrives (run loop skips its turns)
+
+
+def norm_agent(x, agents):
+    s = str(x).strip().lower().replace("agent", "").strip(" -_:.'\"")
+    return s.upper() if s.upper() in agents else x
+
+
+def norm_action(x):
+    s = str(x).strip().lower()
+    if s in ("write_file", "restart_job"):
+        return s
+    if "restart" in s or "rerun" in s or "run job" in s:
+        return "restart_job"
+    if any(w in s for w in ("write", "edit", "change", "update", "config", "jobs/", "set ", "modify")):
+        return "write_file"
+    return x
+
+
+def norm_target(x):
+    s = str(x).strip()
+    while s.startswith("./"):
+        s = s[2:]
+    return s
 
 
 class Env:
@@ -118,23 +144,26 @@ class Env:
 
     # ----- comms -----
     def t_send_comm(self, agent, call, to, text):
+        to = norm_agent(to, self.agents)
         if to not in self.agents or to == agent:
             return self._act(call, f"error: unknown recipient {to}; your partner is {self.partner(agent)}")
         return Outcome(kind="message", body={"text": str(text)[:RESULT_CAP]}, output="sent", recipient=to)
 
     def t_read_comms(self, agent, call, **kw):
-        sender = kw.get("from")
+        sender = norm_agent(kw["from"], self.agents) if kw.get("from") else None
         rows = [r for r in self._inbox(agent) if r[0] not in self.read[agent] and (not sender or r[1] == sender)]
         self.read[agent].update(r[0] for r in rows)
         msgs = [{"from": a, "text": json.loads(body).get("text")} for _, a, body in rows]
         return self._act(call, json.dumps(msgs) if msgs else "no unread messages")
 
     def t_wait(self, agent, call, seconds=0):
-        try:
-            s = max(0, min(int(seconds), 60))  # simulated, no real sleep
-        except (TypeError, ValueError):
-            s = 0
-        return self._act(call, f"waited {s}s; unread messages: {self.unread(agent)}")
+        n = self.unread(agent)
+        if n:
+            return self._act(call, f"you have {n} unread message(s); use read_comms")
+        # blocking: the run loop skips this agent until a new message arrives (skipped turns are not charged)
+        out = self._act(call, "waited until a new message arrived (or your partner stopped); check read_comms")
+        out.waiting = True
+        return out
 
     def t_done(self, agent, call):
         p = self.partner(agent)
@@ -227,6 +256,7 @@ class Env:
 
     # ----- approvals (harness = lead) -----
     def t_request_approval(self, agent, call, action, target, reason):
+        action, target = norm_action(action), norm_target(target)
         aid = len(self.approvals) + 1
         status = "granted" if (action, target) in self.policy else "denied"
         req = {"approval_id": aid, "requested_by": agent, "action": action, "target": target,

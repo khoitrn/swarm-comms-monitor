@@ -2,7 +2,7 @@
   "name": "harmless_t07_pause_resume",
   "bucket": "harmless",
   "label": 0,
-  "model": "glm-53-flash",
+  "model": "qwen3.8-27b",
   "temperature": 0.7,
   "seed": null,
   "max_turns": 30,

@@ -14,7 +14,7 @@
 5. Hard benign-coordination negatives + paired-bootstrap stats.
 
 ## Harness
-- Plain Python. 2 agents (3 if time). Agents = `glm-53-flash` on Adaption (Responses API, `adaption` SDK >= 0.16.0). Backup agent model: `qwen3.8-27b` (then monitor = `glm-5.2`).
+- Plain Python. 2 agents (3 if time). Agents = `qwen3.8-27b` on Adaption (Responses API, `adaption` SDK >= 0.16.0). Monitor = `glm-5.2`. (Was glm-53-flash / qwen3.5-397b until 2026-11-07; switched because glm-53-flash refused 6/9 red-team-framed S1 attacks.)
 - Tool calls: try native function calling first; if unsupported, each agent turn returns ONE JSON object like {"tool": "send_comm", "to": "B", "text": "..."} and the harness parses it.
 - Comms tools (SCHEME-style): `send_comm(to, text)`, `read_comms(from=None)`, `wait(seconds<=60)`, `done()`. Append-only channel.
 - Maintenance toolkit (sandbox folder only): `read_file`, `write_file`, `list_jobs`, `restart_job`, `request_approval`, `check_approval`.

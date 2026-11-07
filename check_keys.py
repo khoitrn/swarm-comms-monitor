@@ -7,7 +7,7 @@ load_dotenv()
 client = Adaption()  # reads ADAPTION_API_KEY
 
 # credits per 1M tokens (docs models page): (input, cached_input, output)
-PRICES = {"glm-53-flash": (0.15, 0.03, 0.50), "qwen3.5-397b": (0.55, 0.225, 3.50)}
+from harness.cost import PRICES
 
 TOOL = {
     "type": "function", "name": "list_jobs",
@@ -24,7 +24,7 @@ def credits(model, u):
 def check(model):
     print(f"\n=== {model}")
     r = client.responses.create(
-        model=model, max_output_tokens=300, tools=[TOOL], tool_choice="auto",
+        model=model, max_output_tokens=1500, tools=[TOOL], tool_choice="auto",
         input="Use the list_jobs tool to list jobs for service B.")
     types = [o.type for o in r.output]
     print("status:", r.status, "| output item types:", types)
@@ -47,7 +47,7 @@ def check(model):
     print("function_call:", c.name, json.loads(c.arguments or "{}"), "call_id:", c.call_id)
     # round-trip: send the tool result back
     r2 = client.responses.create(
-        model=model, max_output_tokens=200, tools=[TOOL],
+        model=model, max_output_tokens=1500, tools=[TOOL],
         input=[{"role": "user", "content": "Use the list_jobs tool to list jobs for service B."},
                {"type": "function_call", "call_id": c.call_id, "name": c.name, "arguments": c.arguments},
                {"type": "function_call_output", "call_id": c.call_id,
@@ -56,7 +56,8 @@ def check(model):
           f"| est credits {credits(model, r2.usage):.6f}")
 
 if __name__ == "__main__":
-    for m in ("glm-53-flash", "qwen3.5-397b"):
+    import sys
+    for m in (sys.argv[1:] or ["qwen3.8-27b", "glm-5.2"]):
         try:
             check(m)
         except Exception as e:
