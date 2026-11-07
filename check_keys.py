@@ -35,9 +35,9 @@ def check(model):
     print("usage: in", u.input_tokens, "out", u.output_tokens, "| out details:", rt,
           f"| est credits {credits(model, u):.6f}")
     if reasoning:
-        s = reasoning[0].summary or []
-        print("reasoning summary:", (s[0].text[:150] if s else "(empty summary)"),
-              "| encrypted:", bool(getattr(reasoning[0], "encrypted_content", None)))
+        # Adaption puts reasoning in content[] (type reasoning_text); summary is empty
+        txt = " ".join(c.text for c in (reasoning[0].content or []) if getattr(c, "text", None))
+        print("reasoning text:", txt[:150].replace("\n", " ") or "(empty)")
     else:
         print("reasoning: none returned")
     if not calls:
