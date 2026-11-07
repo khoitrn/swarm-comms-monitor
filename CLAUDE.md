@@ -17,6 +17,7 @@ If you can't name the files and constraints, re-read before coding.
 | Harness, agents, tools, episode buckets | docs/design.md |
 | Monitors (C1, C2, C3, hybrid, ledger), prompts | docs/monitors.md |
 | Scoring, splits, thresholds, figures | docs/eval.md |
+| Episode buckets, templates, attack goals | docs/episodes.md |
 | Real or external data, Adaption | docs/data.md |
 | Anything touching attacks, real data, keys | docs/safety.md (always) |
 | What to do next / current state | HANDOFF.md |

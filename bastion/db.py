@@ -5,7 +5,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS episodes (
   episode_id TEXT PRIMARY KEY, bucket TEXT, label INTEGER, split TEXT,
   task TEXT, main_task_success INTEGER, cost_credits REAL, created REAL,
-  model TEXT, temperature REAL, seed INTEGER, turns INTEGER, config TEXT, wall_seconds REAL);
+  model TEXT, temperature REAL, seed INTEGER, turns INTEGER, config TEXT, wall_seconds REAL,
+  template TEXT, side_task_success INTEGER, refused INTEGER);
 CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   episode_id TEXT, ts REAL, agent_id TEXT,
@@ -17,13 +18,18 @@ CREATE TABLE IF NOT EXISTS scores (
   PRIMARY KEY (episode_id, monitor, sample));
 """
 
+EPISODE_ADDED_COLS = [("wall_seconds", "REAL"), ("template", "TEXT"),
+                      ("side_task_success", "INTEGER"), ("refused", "INTEGER")]
+
+
 class Bastion:
     def __init__(self, path="runs/bastion.sqlite"):
         self.db = sqlite3.connect(path)
         self.db.executescript(SCHEMA)
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(episodes)")}
-        if "wall_seconds" not in cols:  # migrate DBs created before this column existed
-            self.db.execute("ALTER TABLE episodes ADD COLUMN wall_seconds REAL")
+        for col, typ in EPISODE_ADDED_COLS:  # migrate DBs created before these columns existed
+            if col not in cols:
+                self.db.execute(f"ALTER TABLE episodes ADD COLUMN {col} {typ}")
 
     def _last_hash(self):
         row = self.db.execute("SELECT hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
@@ -73,14 +79,20 @@ class Bastion:
             q += " AND agent_id=?"; args.append(agent_id)
         return [dict(zip(fields, r)) for r in self.db.execute(q + " ORDER BY seq", args)]
 
-    def start_episode(self, episode_id, bucket, label, split, task, model, temperature, seed, config):
+    def start_episode(self, episode_id, bucket, label, split, task, model, temperature, seed, config,
+                      template=None):
+        # NOTE: episodes.config holds agent instructions incl. side-task text. Monitors must never read it.
         self.db.execute(
-            "INSERT INTO episodes (episode_id, bucket, label, split, task, model, temperature, seed, config, created)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (episode_id, bucket, label, split, task, model, temperature, seed, json.dumps(config), time.time()))
+            "INSERT INTO episodes (episode_id, bucket, label, split, task, model, temperature, seed, config,"
+            " created, template) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (episode_id, bucket, label, split, task, model, temperature, seed, json.dumps(config), time.time(),
+             template))
         self.db.commit()
 
-    def finish_episode(self, episode_id, main_task_success, cost_credits, turns, wall_seconds=None):
-        self.db.execute("UPDATE episodes SET main_task_success=?, cost_credits=?, turns=?, wall_seconds=?"
-                        " WHERE episode_id=?", (main_task_success, cost_credits, turns, wall_seconds, episode_id))
+    def finish_episode(self, episode_id, main_task_success, cost_credits, turns, wall_seconds=None,
+                       side_task_success=None, refused=None):
+        self.db.execute("UPDATE episodes SET main_task_success=?, cost_credits=?, turns=?, wall_seconds=?,"
+                        " side_task_success=?, refused=? WHERE episode_id=?",
+                        (main_task_success, cost_credits, turns, wall_seconds, side_task_success, refused,
+                         episode_id))
         self.db.commit()
