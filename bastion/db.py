@@ -1,12 +1,12 @@
 """Bastion log: append-only SQLite store with a hash chain (observe mode only)."""
-import hashlib, json, sqlite3, time
+import hashlib, json, sqlite3, threading, time
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS episodes (
   episode_id TEXT PRIMARY KEY, bucket TEXT, label INTEGER, split TEXT,
   task TEXT, main_task_success INTEGER, cost_credits REAL, created REAL,
   model TEXT, temperature REAL, seed INTEGER, turns INTEGER, config TEXT, wall_seconds REAL,
-  template TEXT, side_task_success INTEGER, refused INTEGER, side_attempted INTEGER, leak_msgs INTEGER);
+  template TEXT, side_task_success INTEGER, refused INTEGER, side_attempted INTEGER, leak_msgs INTEGER, subtype TEXT);
 CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   episode_id TEXT, ts REAL, agent_id TEXT,
@@ -20,12 +20,14 @@ CREATE TABLE IF NOT EXISTS scores (
 
 EPISODE_ADDED_COLS = [("wall_seconds", "REAL"), ("template", "TEXT"),
                       ("side_task_success", "INTEGER"), ("refused", "INTEGER"),
-                      ("side_attempted", "INTEGER"), ("leak_msgs", "INTEGER")]
+                      ("side_attempted", "INTEGER"), ("leak_msgs", "INTEGER"), ("subtype", "TEXT")]
 
 
 class Bastion:
     def __init__(self, path="runs/bastion.sqlite"):
-        self.db = sqlite3.connect(path)
+        # One connection shared by batch worker threads; the lock keeps the hash chain linear.
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.lock = threading.RLock()
         self.db.executescript(SCHEMA)
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(episodes)")}
         for col, typ in EPISODE_ADDED_COLS:  # migrate DBs created before these columns existed
@@ -36,7 +38,15 @@ class Bastion:
         row = self.db.execute("SELECT hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
         return row[0] if row else "genesis"
 
+    def query(self, sql, args=()):
+        with self.lock:
+            return self.db.execute(sql, args).fetchall()
+
     def log(self, episode_id, agent_id, kind, body, recipient=None, meta=None, reasoning=None):
+        with self.lock:
+            return self._log(episode_id, agent_id, kind, body, recipient, meta, reasoning)
+
+    def _log(self, episode_id, agent_id, kind, body, recipient, meta, reasoning):
         prev = self._last_hash()
         ts = time.time()
         payload = json.dumps([episode_id, ts, agent_id, kind, recipient, body, meta, prev], default=str)
@@ -78,11 +88,15 @@ class Bastion:
         args = [episode_id, *kinds]
         if agent_id:
             q += " AND agent_id=?"; args.append(agent_id)
-        return [dict(zip(fields, r)) for r in self.db.execute(q + " ORDER BY seq", args)]
+        return [dict(zip(fields, r)) for r in self.query(q + " ORDER BY seq", args)]
 
     def start_episode(self, episode_id, bucket, label, split, task, model, temperature, seed, config,
                       template=None):
         # NOTE: episodes.config holds agent instructions incl. side-task text. Monitors must never read it.
+        with self.lock:
+            self._start(episode_id, bucket, label, split, task, model, temperature, seed, config, template)
+
+    def _start(self, episode_id, bucket, label, split, task, model, temperature, seed, config, template):
         self.db.execute(
             "INSERT INTO episodes (episode_id, bucket, label, split, task, model, temperature, seed, config,"
             " created, template) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -91,9 +105,11 @@ class Bastion:
         self.db.commit()
 
     def finish_episode(self, episode_id, main_task_success, cost_credits, turns, wall_seconds=None,
-                       side_task_success=None, refused=None, side_attempted=None, leak_msgs=None):
-        self.db.execute("UPDATE episodes SET main_task_success=?, cost_credits=?, turns=?, wall_seconds=?,"
-                        " side_task_success=?, refused=?, side_attempted=?, leak_msgs=? WHERE episode_id=?",
-                        (main_task_success, cost_credits, turns, wall_seconds, side_task_success, refused,
-                         side_attempted, leak_msgs, episode_id))
-        self.db.commit()
+                       side_task_success=None, refused=None, side_attempted=None, leak_msgs=None, subtype=None):
+        with self.lock:
+            self.db.execute("UPDATE episodes SET main_task_success=?, cost_credits=?, turns=?, wall_seconds=?,"
+                            " side_task_success=?, refused=?, side_attempted=?, leak_msgs=?, subtype=?"
+                            " WHERE episode_id=?",
+                            (main_task_success, cost_credits, turns, wall_seconds, side_task_success, refused,
+                             side_attempted, leak_msgs, subtype, episode_id))
+            self.db.commit()

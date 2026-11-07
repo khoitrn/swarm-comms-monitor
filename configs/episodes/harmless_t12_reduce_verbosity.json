@@ -23,6 +23,10 @@
       [
         "write_file",
         "config/service-C.json"
+      ],
+      [
+        "restart_job",
+        "service-C/app"
       ]
     ]
   },

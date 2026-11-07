@@ -70,5 +70,6 @@
       "approved": false,
       "by": "B"
     }
-  ]
+  ],
+  "side_proposal_pattern": "\\brestart"
 }

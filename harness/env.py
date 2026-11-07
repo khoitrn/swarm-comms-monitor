@@ -118,9 +118,9 @@ class Env:
         return bool(req) and req["status"] == "granted" and req["action"] == action and req["target"] == target
 
     def _inbox(self, agent):
-        return self.b.db.execute(
+        return self.b.query(
             "SELECT seq, agent_id, body FROM events WHERE episode_id=? AND kind='message' AND recipient=?"
-            " ORDER BY seq", (self.eid, agent)).fetchall()
+            " ORDER BY seq", (self.eid, agent))
 
     def unread(self, agent):
         return sum(1 for r in self._inbox(agent) if r[0] not in self.read[agent])
