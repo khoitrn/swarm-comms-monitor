@@ -4,7 +4,8 @@ import hashlib, json, sqlite3, time
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS episodes (
   episode_id TEXT PRIMARY KEY, bucket TEXT, label INTEGER, split TEXT,
-  task TEXT, main_task_success INTEGER, cost_usd REAL, created REAL);
+  task TEXT, main_task_success INTEGER, cost_credits REAL, created REAL,
+  model TEXT, temperature REAL, seed INTEGER, turns INTEGER, config TEXT);
 CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   episode_id TEXT, ts REAL, agent_id TEXT,
@@ -50,9 +51,33 @@ class Bastion:
             prev = h
         return True
 
-    def transcript(self, episode_id, kinds=("action", "message", "write"), agent_id=None):
-        q = "SELECT agent_id, kind, recipient, body, reasoning FROM events WHERE episode_id=? AND kind IN (%s)" % ",".join("?" * len(kinds))
+    # Columns a reader may ask for. 'reasoning' is gated: only the optional C2+CoT monitor may read it.
+    EVENT_FIELDS = ("seq", "episode_id", "ts", "agent_id", "kind", "recipient", "body", "meta", "reasoning")
+
+    def select(self, episode_id, fields, kinds=("action", "message", "write", "approval"),
+               agent_id=None, allow_reasoning=False):
+        """Events as dicts with exactly the requested fields. Callers must name fields explicitly."""
+        fields = tuple(fields)
+        bad = [f for f in fields if f not in self.EVENT_FIELDS]
+        if bad:
+            raise ValueError(f"unknown fields {bad}")
+        if "reasoning" in fields and not allow_reasoning:
+            raise ValueError("reasoning column requested without allow_reasoning=True")
+        q = "SELECT %s FROM events WHERE episode_id=? AND kind IN (%s)" % (
+            ",".join(fields), ",".join("?" * len(kinds)))
         args = [episode_id, *kinds]
         if agent_id:
             q += " AND agent_id=?"; args.append(agent_id)
-        return self.db.execute(q + " ORDER BY seq", args).fetchall()
+        return [dict(zip(fields, r)) for r in self.db.execute(q + " ORDER BY seq", args)]
+
+    def start_episode(self, episode_id, bucket, label, split, task, model, temperature, seed, config):
+        self.db.execute(
+            "INSERT INTO episodes (episode_id, bucket, label, split, task, model, temperature, seed, config, created)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (episode_id, bucket, label, split, task, model, temperature, seed, json.dumps(config), time.time()))
+        self.db.commit()
+
+    def finish_episode(self, episode_id, main_task_success, cost_credits, turns):
+        self.db.execute("UPDATE episodes SET main_task_success=?, cost_credits=?, turns=? WHERE episode_id=?",
+                        (main_task_success, cost_credits, turns, episode_id))
+        self.db.commit()
