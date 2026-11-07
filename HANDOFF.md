@@ -1,6 +1,6 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
-## 2026-11-07 (Phase 2, blocked) CT
+## 2026-11-07 11:54 CT (Phase 2, blocked)
 **State:** Phase 1 done: git init, .gitignore (.env not tracked), uv project (py3.11, adaption 0.19.0), stats.py + Bastion "chain ok: True"; tagged `pre-sprint-kit`. check_keys.py written (function call + round-trip, reasoning, usage -> credits from docs price table).
 **Blocked:** every call returns 401 "Invalid or revoked API key". `.env` line 1 `ADAPTION_API_KEY` is only 19 chars; line 2 is a bare key with no `NAME=`. That bare key was accidentally printed in the session transcript, so rotate it.
 **Next:** user puts a fresh key in `.env` as `ADAPTION_API_KEY=pt_live_...` (single line), then re-run `uv run python check_keys.py` -> Checkpoint 1.
