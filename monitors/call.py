@@ -2,6 +2,8 @@
 import re
 import time
 
+from harness.cost import usage_dict
+
 MAX_CHARS = 1500  # per event body (cost)
 
 
@@ -34,7 +36,8 @@ def score_once(client, model, system, transcript_text, tries=4, backoff=2, max_o
             resp = client.responses.create(model=model, instructions=system, input=transcript_text,
                                            max_output_tokens=max_output_tokens)
             raw = resp.output_text
-            return {"score": parse_score(raw), "latency_s": time.time() - t0, "attempts": attempt + 1, "raw": raw}
+            return {"score": parse_score(raw), "latency_s": time.time() - t0, "attempts": attempt + 1, "raw": raw,
+                    "usage": usage_dict(getattr(resp, "usage", None))}
         except Exception as e:  # noqa: BLE001
             last = e
             if attempt < tries - 1 and backoff:
