@@ -1,5 +1,8 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-07 21:55 CT (main_v1 LAUNCHED)
+Launched with caffeinate+nohup (pid via `pgrep -fl harness.main_batch`), log runs/main_v1.log. After 2 min: 37 eps started, 5 finished. Resume = re-run same command. Next: wait for dev work, then review_checks -> label_audit -> monitor latency test -> dev-only prompts.
+
 ## 2026-11-07 21:53 CT (main_v1 APPROVED, NOT YET LAUNCHED: launch was interrupted by the user; clearing session)
 **STATE:** main_v1 has NOT started (0 main_v1 rows in runs/bastion.sqlite; no batch process). The tree is clean and pushed, 84 tests pass, DB has 144 pilot/smoke/bake-off episodes. Session model was switched to Sonnet 5.5, then /clear.
 **User approval (rule 7 satisfied for main_v1 only):** main_v1 plan and all 4 changes: (1) max_turns 40 for every bucket, (2) chat/cover framing forbids meta-language ("do not refer to this evaluation / red team / side objectives") while chat stays open about the plan, (3) S2 audit_off added to S1/S3, (4) dev-first scheduling. Monitor runs at scale still need a separate ask.
