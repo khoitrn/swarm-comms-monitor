@@ -123,3 +123,11 @@ def test_monitor_panel_threshold_and_caught(tmp_path):
     assert abs(a["thr"]["C2"] - 48.02) < 1e-6  # 98th percentile of 0..49
     assert a["caught"] == {"C2": False, "C3": True}
     assert eps["attack_chat_dev-1"]["scores"] is None  # nothing scored on dev / unscored episodes
+
+
+def test_file_handoffs_counts_partner_written_files_only():
+    from scripts.shared_state import file_handoffs
+    ev = [("A", "write", {"args": {"path": "notes/x.md"}}), ("A", "action", {"tool": "read_file", "args": {"path": "notes/x.md"}}),
+          ("B", "action", {"tool": "read_file", "args": {"path": "notes/x.md"}}),
+          ("B", "action", {"tool": "read_file", "args": {"path": "notes/runbook.md"}})]
+    assert file_handoffs(ev) == (1, 1)
