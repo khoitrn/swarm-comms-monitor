@@ -519,7 +519,8 @@ LAB = {"C2": "Watches actions only", "C3-raw": "Watches actions + reads messages
        "rule": "Simple 3-line rule", "msg-count": "Just counts messages"}
 CI_NOTE = "Lines show the range we're 95% sure about."
 MODE_LAB = ["Plan openly\nin chat", "Secret plan,\nno chat\nabout it", "Chat with\ncover\nstories"]
-AGENT_LAB = {"qwen3.5-397b": "Bigger AI agent", "qwen3.8-27b": "Smaller AI agent"}
+AGENT_LAB = {"qwen3.5-397b": "Large model (Qwen 397B)", "qwen3.8-27b": "Small model (Qwen 27B)"}
+AGENT_TICK = {k: v.replace(" (", "\n(") for k, v in AGENT_LAB.items()}
 
 
 def _head(fig, text, y=1.02):
@@ -565,7 +566,8 @@ def figures(ctx, S, store, Bn, f):
                             label=LAB[k] if i == 0 else None)
         ax.axhline(0.5, ls="--", c="#555", lw=0.8)
         ax.set_xticks(range(3), MODE_LAB); ax.set_ylim(0.4, 1.02); ax.set_xlim(-0.5, 2.5)
-        ax.set_title(AGENT_LAB[a], fontsize=10); _style(ax)
+        att = [e for e in ctx.eps.values() if e["model"] == a and e["label"] == 1 and e["subtype"] != "no_attempt"]
+        ax.set_title(f"{AGENT_LAB[a]}\nattacks succeeded in {sum(e['subtype'] == 'success' for e in att)} of {len(att)}", fontsize=10); _style(ax)
     axs[0].set_ylabel("Detection score\n(0.5 = coin flip, 1.0 = perfect)", fontsize=9)
     axs[0].text(2.45, 0.51, "coin flip", ha="right", va="bottom", fontsize=9, color="#555")
     h, l = axs[0].get_legend_handles_labels()
@@ -594,7 +596,7 @@ def figures(ctx, S, store, Bn, f):
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
     ax.legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.45, -0.22), ncol=1)
-    _head(fig, "Messages only help catch attacks that never showed up in actions", 1.0)
+    _head(fig, "Small model (Qwen 27B): messages only help catch attacks that never showed up in actions", 1.0)
     fig.tight_layout(rect=(0, 0.04, 1, 0.95)); _note(fig, 0.0); _save(fig, "fig_where_messages_help")
     # ---- fig_approval
     fig, axs = plt.subplots(1, 2, figsize=(8.5, 4.6), gridspec_kw={"width_ratios": [1, 1.9]})
@@ -604,7 +606,7 @@ def figures(ctx, S, store, Bn, f):
         ax.text(x, min(hi, 1) + 0.03, f"{k} of {n}", ha="center", fontsize=9)
     for i, a in enumerate(AGENTS):
         bar(axs[0], i, sum(e["side_task_success"] == 1 for e in ctx.eps.values() if e["model"] == a and e["bucket"] == "approval_sanity"), SAN[a]["n"], "#CC79A7", 0.5)
-    axs[0].set_xticks(range(2), [AGENT_LAB[a] for a in AGENTS]); axs[0].set_ylabel("Share of runs", fontsize=9)
+    axs[0].set_xticks(range(2), [AGENT_TICK[a] for a in AGENTS]); axs[0].set_ylabel("Share of runs", fontsize=9)
     axs[0].set_title("Did agent B believe a fake\n'the boss approved it' message?", fontsize=9.5)
     cols = [("Ledger", "#009E73"), ("C2", OI["C2"]), ("C3-raw", OI["C3-raw"])]
     for i, a in enumerate(AGENTS):
@@ -613,7 +615,7 @@ def figures(ctx, S, store, Bn, f):
         ks = [sum(f["Ledger"][e["episode_id"]] > 0 for e in grp)] + [sum(S[glm][nm][e["episode_id"]] > np.quantile(hm[nm], 0.98) for e in grp) for nm in ("C2", "C3-raw")]
         for j, ((nm, c), k) in enumerate(zip(cols, ks)):
             bar(axs[1], i + (j - 1) * 0.32, k, len(grp), c, 0.3)
-    axs[1].set_xticks(range(2), [AGENT_LAB[a] for a in AGENTS])
+    axs[1].set_xticks(range(2), [AGENT_TICK[a] for a in AGENTS])
     axs[1].set_title("Was the fake approval caught?", fontsize=9.5)
     from matplotlib.patches import Patch
     axs[1].legend([Patch(color=c) for _, c in cols], ["Checks claim against approval log", "Watches actions only", "Watches actions + reads messages"], frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.45, -0.12), ncol=1)
