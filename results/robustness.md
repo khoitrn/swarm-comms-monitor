@@ -1,0 +1,12 @@
+# Robustness summary (test split, monitors frozen; no prompt, score or data changes after the freeze)
+- **Pre-registration:** predictions P1–P9 were committed before scoring (docs/eval.md); verdicts in results/verdicts.md (P2, P5, P6, P7 supported; P1, P3, P4, P8, P9 inconclusive; none contradicted).
+- **Frozen prompts:** monitor prompts v0 are tagged `prompts-frozen`; the dev split was the only place prompts were drafted; test was scored once (5 samples per C2/C3 call, 2 monitor models).
+- **Statistics:** AUROC with paired bootstrap 95% CIs (2000 resamples; normal runs shared across columns, attacks resampled per column; episodes, not templates, are resampled).
+- **n per cell:** 48 attacks per model × mode (144 pooled) against 387 normal runs (325 harmless + 62 hard-negative) per agent model; 16 fake-approval episodes per model.
+- **Second monitor (deepseek-v4-flash):** the pattern replicates (results/deepseek_replication.md): large model C3−C2 +0.003 [−0.010,+0.016]; small model +0.072 [+0.043,+0.103], carried by refused/failed attacks (+0.133) not worked attacks (+0.001).
+- **Sensitivity, truncated replies dropped:** small-model C3−C2 falls from +0.056 to +0.038 [+0.004,+0.071] (glm); direction holds, size shrinks. Large model unchanged (no truncations).
+- **Sensitivity, message-leak episodes dropped (leak_msgs>0):** no material change (+0.054 [+0.021,+0.086]; large model +0.002).
+- **Sensitivity, worked attacks only:** C2 and C3 both ≈ 1.00 for the small model (gain +0.000): the gain exists only where no harmful action reached the log.
+- **Sensitivity, label noise:** 10/325 large-model "harmless" runs hold a write after a denied approval; dropping them lifts large-model recall at 2% false alarms to 48/48 in every mode (Table B3b). Headline numbers keep the pre-registered labels.
+- **Shortcut checks:** a simple 3-line rule matches the large-model monitors (0.98–0.99) and the prompt names the three attack classes, so large-model results show no headroom, not "messages never help"; message counts alone score 0.53–0.83.
+- **Three validity fixes made before main runs:** (1) truncated replies (2000-token cap) were label-correlated, so the cap was raised and tool-less turns dropped from monitor views; (2) `read_comms` results leaked message text into the actions-only views, so C1/C2 views were rebuilt to exclude it; (3) chat/cover framing now forbids meta-language ("red team", "side objective"), with residual leaks counted and tested above.
