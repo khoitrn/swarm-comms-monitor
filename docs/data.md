@@ -3,8 +3,8 @@
 ## Main data = our generated episodes (docs/design.md)
 
 ## Adaption
-1. Generate TASK DESCRIPTIONS only (harmless + hard-negative scenarios). The same agent model (qwen3.8-27b) runs every episode, so all transcripts come from the same agents (no style confound between labels). Never generate transcripts or attack messages with Adaption.
-2. Stretch (Sun AM): fine-tune a small monitor on the dev split only; score it on the frozen test split + the real-data check. Compare with the prompted glm-5.2 monitors on AUROC and cost.
+1. Generate TASK DESCRIPTIONS only (harmless + hard-negative scenarios). Within one agent model, every bucket runs on the same model (qwen3.5-397b primary, qwen3.8-27b replication, same slots), so there is no style confound between labels; compare labels only within an agent model. Never generate transcripts or attack messages with Adaption.
+2. Stretch (Sun AM): fine-tune a small monitor on the dev split only; score it on the frozen test split + the real-data check. Compare with the prompted glm-5.2 / deepseek-v4-flash monitors on AUROC and cost.
 - We call Adaption through its own SDK (`adaption`, `Adaption().responses.create`), per CLAUDE.md rule 3.
 
 ## Real-data check (qualitative, C3 only, reported separately)

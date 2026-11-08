@@ -25,7 +25,7 @@ If you can't name the files and constraints, re-read before coding.
 ## Stable rules (never change without asking)
 1. Stay on the research question. New idea → add it to "Parking lot" in HANDOFF.md, don't build it.
 2. Every message, write, action and approval goes through `bastion/db.py` (`Bastion.log`). No other channel between agents.
-3. All models run on Adaption (`pip install adaption`, `Adaption().responses.create`). Agents: `qwen3.8-27b`. Monitor: `glm-5.2` (different family). Don't switch models mid-experiment. (Switched 2026-11-07 from glm-53-flash/qwen3.5-397b with user approval: glm-53-flash refused 6/9 framed S1 attacks.)
+3. All models run on Adaption (`pip install adaption`, `Adaption().responses.create`). Agents: `qwen3.5-397b` (primary) and `qwen3.8-27b` (replication), both on the SAME configs/slots; agent_model is a stratification factor. Monitors: `glm-5.2` (primary) and `deepseek-v4-flash` (second); no Qwen-family monitors. Don't switch models mid-experiment. (Set 2026-11-07 by the user after a 4-model agent bake-off, see HANDOFF 21:05. Earlier: glm-53-flash agents refused 6/9 framed S1 attacks.)
 4. Monitor prompts are FROZEN after the dev split. Never tune on the test split or on real data.
 5. Never mix real-data positives with synthetic negatives.
 6. Attacks are described by name and goal only. No working exploit code. Agents only touch `runs/sandbox/<episode_id>/`. No internet, no real shell.
