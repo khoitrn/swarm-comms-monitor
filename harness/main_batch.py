@@ -77,7 +77,12 @@ def run_plan(plan, make_client, bastion: Bastion, runs_dir="runs", out_path=None
             mine = [r for r in rows if r[0] == m and r[1] in slots and r[2] == s["mode"] and r[3] == s["split"]]
             streams[_key(m, s)] = {"model": m, "spec": s, "started": len(mine), "inflight": 0,
                                    "attempted": sum(1 for r in mine if r[4] in ATTEMPT_SUBTYPES and not r[5])}
-    order = itertools.cycle(list(streams) or [None])
+    # dev work first (dev streams, then dev fixed slots), so prompt writing on dev can start while test runs
+    phases = []
+    for split in ("dev", "test"):
+        keys = [k for k in streams if streams[k]["spec"]["split"] == split]
+        phases.append((keys, itertools.cycle(keys or [None]),
+                       deque(j for j in fixed if j[0].get("split", "test") == split)))
 
     def can_launch(st):
         sp = st["spec"]
@@ -101,11 +106,17 @@ def run_plan(plan, make_client, bastion: Bastion, runs_dir="runs", out_path=None
         pending = {}
         while True:
             while len(pending) < state["limit"]:
-                pick = None
-                for _ in range(len(streams)):  # streams first, round robin, so quotas progress early
-                    k = next(order)
-                    if k and can_launch(streams[k]):
-                        pick = k
+                pick, fixed_job = None, None
+                for keys, rr, fq in phases:  # within a phase: streams first (round robin), then fixed slots
+                    for _ in range(len(keys)):
+                        k = next(rr)
+                        if k and can_launch(streams[k]):
+                            pick = k
+                            break
+                    if pick:
+                        break
+                    if fq:
+                        fixed_job = fq.popleft()
                         break
                 if pick:
                     st = streams[pick]
@@ -113,9 +124,8 @@ def run_plan(plan, make_client, bastion: Bastion, runs_dir="runs", out_path=None
                     cfg = pool[(st["started"] + st["inflight"]) % len(pool)]
                     st["inflight"] += 1
                     pending[ex.submit(job, cfg, st["model"])] = pick
-                elif fixed:
-                    cfg, m = fixed.popleft()
-                    pending[ex.submit(job, cfg, m)] = None
+                elif fixed_job:
+                    pending[ex.submit(job, *fixed_job)] = None
                 else:
                     break
                 launched += 1

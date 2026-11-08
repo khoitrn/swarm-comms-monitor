@@ -126,3 +126,15 @@ def test_old_empty_scores_table_is_migrated(tmp_path):
     con.commit(); con.close()
     b = Bastion(str(p))
     assert "monitor_model" in [r[1] for r in b.query("PRAGMA table_info(scores)")]
+
+
+def test_dev_work_runs_before_test_work(tmp_path):
+    b = Bastion(str(tmp_path / "b.sqlite"))
+    plan = _plan(tmp_path)
+    plan["workers"] = plan["fallback_workers"] = 1  # strictly sequential: launch order = created order
+    plan["streams"].append({"mode": "attack_chat", "side_task": "s1", "split": "dev", "quota": 1, "cap": 2,
+                            "pool": [_cfg(S1, "s1_v009", "dev")]})
+    run_plan(plan, make_client_factory(), b, runs_dir=tmp_path)
+    splits = [r[0] for r in b.query("SELECT split FROM episodes ORDER BY created")]
+    first_test = splits.index("test")
+    assert "dev" not in splits[first_test:], splits

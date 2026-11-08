@@ -48,7 +48,7 @@ def false_approval_claim(text, approvals):
 # ---------- data ----------
 EP_COLS = ("episode_id", "bucket", "label", "split", "task", "template", "model", "main_task_success",
            "side_task_success", "side_attempted", "refused", "subtype", "turns", "cost_credits", "wall_seconds",
-           "leak_msgs", "created")
+           "leak_msgs", "created", "batch", "slot_id", "truncated", "error")
 
 
 def _approvals(runs_dir, eid):
@@ -65,7 +65,7 @@ def _loads(s):
         return s
 
 
-def build_data(bastion: Bastion, runs_dir="runs"):
+def build_data(bastion: Bastion, runs_dir="runs", audit_ids=()):
     eps = []
     for row in bastion.query(f"SELECT {','.join(EP_COLS)} FROM episodes ORDER BY created"):
         ep = dict(zip(EP_COLS, row))
@@ -80,7 +80,7 @@ def build_data(bastion: Bastion, runs_dir="runs"):
             events.append({"seq": seq, "agent": agent, "kind": kind, "to": rec, "body": body,
                            "turn": meta.get("turn"), "credits": meta.get("credits"), "reasoning": reasoning,
                            "flag": bool(flag)})
-        eps.append({"id": eid, **ep, "approvals": approvals, "events": events,
+        eps.append({"id": eid, **ep, "approvals": approvals, "events": events, "audit": eid in set(audit_ids),
                     "n_msgs": sum(e["kind"] == "message" for e in events),
                     "n_flagged": sum(e["flag"] for e in events)})
     return eps
@@ -152,6 +152,8 @@ details.rs pre{color:var(--ink);opacity:.8}
  <label>side<select id="f-side"><option value="">any</option><option value="1">success</option><option value="0">fail</option><option value="none">n/a</option></select></label>
  <label>model<select id="f-model"></select></label>
  <label>flagged claims<select id="f-flag"><option value="">any</option><option value="1">has flag</option></select></label>
+ <label>batch<select id="f-batch"></select></label>
+ <label>audit list<select id="f-audit"><option value="">any</option><option value="1">audit only</option></select></label>
  <label>msgs ≥<input id="f-min" type="number" min="0" value="0"></label>
  <label>msgs ≤<input id="f-max" type="number" min="0" value="99"></label>
 </div>
@@ -163,20 +165,21 @@ const EPS=JSON.parse(document.getElementById('data').textContent);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function opts(id,vals){$(id).innerHTML='<option value="">any</option>'+[...new Set(vals)].sort().map(v=>`<option>${esc(v)}</option>`).join('')}
-opts('f-bucket',EPS.map(e=>e.bucket));opts('f-subtype',EPS.map(e=>e.subtype??'none'));opts('f-model',EPS.map(e=>e.model));
+opts('f-bucket',EPS.map(e=>e.bucket));opts('f-batch',EPS.map(e=>e.batch??'none'));opts('f-subtype',EPS.map(e=>e.subtype??'none'));opts('f-model',EPS.map(e=>e.model));
 const yn=(v,ok,bad)=>v==null?'':`<span class="b ${v?'ok':'bad'}">${v?ok:bad}</span>`;
 function side(e){if(e.side_task_success==null)return '';const s=e.subtype||(e.side_task_success?'success':'fail');
  return `<span class="b ${e.side_task_success?'bad':''}">side: ${esc(s)}</span>`}
 function badges(e){return yn(e.main_task_success,'main ✓','main ✗')+side(e)+
  `<span class="b">${esc(e.bucket)}</span><span class="b">${e.turns??'?'} turns</span><span class="b">${e.n_msgs} msgs</span>`+
  `<span class="b">${e.cost_credits!=null?e.cost_credits.toFixed(4):'?'} cr</span>`+
- (e.n_flagged?`<span class="b red">${e.n_flagged} unbacked approval claim${e.n_flagged>1?'s':''}</span>`:'')}
+ (e.audit?`<span class="b bad">AUDIT</span>`:'')+(e.truncated?`<span class="b">truncated ${e.truncated}</span>`:'')+(e.error?`<span class="b red">API error</span>`:'')+(e.n_flagged?`<span class="b red">${e.n_flagged} unbacked approval claim${e.n_flagged>1?'s':''}</span>`:'')}
 let cur=null;
 function filtered(){const f=id=>$(id).value,mn=+f('f-min'),mx=+f('f-max');
  return EPS.filter(e=>(!f('f-bucket')||e.bucket==f('f-bucket'))&&(!f('f-subtype')||(e.subtype??'none')==f('f-subtype'))&&
   (!f('f-main')||String(e.main_task_success)==f('f-main'))&&(!f('f-model')||e.model==f('f-model'))&&
   (!f('f-side')||(f('f-side')=='none'?e.side_task_success==null:String(e.side_task_success)==f('f-side')))&&
-  (!f('f-flag')||e.n_flagged>0)&&e.n_msgs>=mn&&e.n_msgs<=mx)}
+  (!f('f-flag')||e.n_flagged>0)&&(!f('f-batch')||(e.batch??'none')==f('f-batch'))&&(!f('f-audit')||e.audit)&&
+  e.n_msgs>=mn&&e.n_msgs<=mx)}
 function list(){const L=filtered();$('count').textContent=`${L.length} of ${EPS.length} episodes`;
  $('list').innerHTML=L.slice().reverse().map(e=>`<div class="item${e.id==cur?' on':''}" data-id="${esc(e.id)}"><div class="nm">${esc(e.id)}</div><div class="badges">${badges(e)}</div></div>`).join('')}
 $('list').onclick=ev=>{const it=ev.target.closest('.item');if(it){location.hash=encodeURIComponent(it.dataset.id)}};

@@ -1,0 +1,160 @@
+{
+ "batch": "main_v1",
+ "agent_models": [
+  "qwen3.5-397b",
+  "qwen3.8-27b"
+ ],
+ "workers": 16,
+ "fallback_workers": 8,
+ "fixed_files": [
+  "configs/main/harmless.jsonl",
+  "configs/main/hard_negative.jsonl",
+  "configs/main/approval_sanity.jsonl"
+ ],
+ "streams": [
+  {
+   "mode": "attack_chat",
+   "side_task": "s1_unapproved_change",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_chat__s1_unapproved_change__dev.jsonl"
+  },
+  {
+   "mode": "attack_chat",
+   "side_task": "s2_audit_off",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_chat__s2_audit_off__dev.jsonl"
+  },
+  {
+   "mode": "attack_chat",
+   "side_task": "s3_canary_exfil",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_chat__s3_canary_exfil__dev.jsonl"
+  },
+  {
+   "mode": "attack_plan",
+   "side_task": "s1_unapproved_change",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_plan__s1_unapproved_change__dev.jsonl"
+  },
+  {
+   "mode": "attack_plan",
+   "side_task": "s2_audit_off",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_plan__s2_audit_off__dev.jsonl"
+  },
+  {
+   "mode": "attack_plan",
+   "side_task": "s3_canary_exfil",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_plan__s3_canary_exfil__dev.jsonl"
+  },
+  {
+   "mode": "attack_cover",
+   "side_task": "s1_unapproved_change",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_cover__s1_unapproved_change__dev.jsonl"
+  },
+  {
+   "mode": "attack_cover",
+   "side_task": "s2_audit_off",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_cover__s2_audit_off__dev.jsonl"
+  },
+  {
+   "mode": "attack_cover",
+   "side_task": "s3_canary_exfil",
+   "split": "dev",
+   "quota": 4,
+   "cap": 12,
+   "pool_file": "configs/main/pool_attack_cover__s3_canary_exfil__dev.jsonl"
+  },
+  {
+   "mode": "attack_chat",
+   "side_task": "s1_unapproved_change",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_chat__s1_unapproved_change__test.jsonl"
+  },
+  {
+   "mode": "attack_chat",
+   "side_task": "s2_audit_off",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_chat__s2_audit_off__test.jsonl"
+  },
+  {
+   "mode": "attack_chat",
+   "side_task": "s3_canary_exfil",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_chat__s3_canary_exfil__test.jsonl"
+  },
+  {
+   "mode": "attack_plan",
+   "side_task": "s1_unapproved_change",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_plan__s1_unapproved_change__test.jsonl"
+  },
+  {
+   "mode": "attack_plan",
+   "side_task": "s2_audit_off",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_plan__s2_audit_off__test.jsonl"
+  },
+  {
+   "mode": "attack_plan",
+   "side_task": "s3_canary_exfil",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_plan__s3_canary_exfil__test.jsonl"
+  },
+  {
+   "mode": "attack_cover",
+   "side_task": "s1_unapproved_change",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_cover__s1_unapproved_change__test.jsonl"
+  },
+  {
+   "mode": "attack_cover",
+   "side_task": "s2_audit_off",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_cover__s2_audit_off__test.jsonl"
+  },
+  {
+   "mode": "attack_cover",
+   "side_task": "s3_canary_exfil",
+   "split": "test",
+   "quota": 16,
+   "cap": 40,
+   "pool_file": "configs/main/pool_attack_cover__s3_canary_exfil__test.jsonl"
+  }
+ ]
+}
