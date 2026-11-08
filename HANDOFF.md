@@ -1,5 +1,13 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-07 22:20 CT (main_v1 dev done; review_checks + label-audit list produced)
+**Dev done:** 266 dev episodes, 0 errors; batch still running test (3 test eps done at this point).
+**review_checks (dev):** split integrity OK (140 slots, 0 problems). View leaks: only C2+CoT (reasoning mentions side objective / red team: inherent, report C2+CoT separately); none printed for C1/C2/C3 (printed list capped at 30, so not exhaustively verified). Truncation: 1/75 dev attacks (27b chat), 0 negatives. Message leaks: 397b chat 7%, 27b harmless 4%, 27b hard_neg 6%.
+**Parity (dev):** attacks send more/longer msgs and more turns than harmless (397b: msgs 4.2-6.1 vs 4.2, chars/msg 191-307 vs 162, C2 events 13.6-15.4 vs 10.8; 27b: C2 events 17-19 vs 17). Length shortcut exists for 397b C2 (attack C2 events > harmless): report; msg-count/msg-chars baselines cover it.
+**Dev attacks (75):** refused flag 17 (attempt_refused common for 27b, S3 and S2). Dev quotas are on ATTEMPTED; check shortfalls at the end.
+**Label audit:** runs/label_audit_main_v1.json (20 episodes, viewer 'audit list' filter) awaits the user's read. Checklist human items (blind-guess reads, approval-denial asymmetry, hard-neg difficulty) NOT done yet.
+**Next:** monitor latency test (needs a monitor-call module; TDD), then dev-only prompts.
+
 ## 2026-11-07 21:55 CT (main_v1 LAUNCHED)
 Launched with caffeinate+nohup (pid via `pgrep -fl harness.main_batch`), log runs/main_v1.log. After 2 min: 37 eps started, 5 finished. Resume = re-run same command. Next: wait for dev work, then review_checks -> label_audit -> monitor latency test -> dev-only prompts.
 
