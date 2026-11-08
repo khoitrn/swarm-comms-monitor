@@ -566,7 +566,7 @@ def figures(ctx, S, store, Bn, f):
                             label=LAB[k] if i == 0 else None)
         ax.axhline(0.5, ls="--", c="#555", lw=0.8)
         ax.set_xticks(range(3), MODE_LAB); ax.set_ylim(0.4, 1.02); ax.set_xlim(-0.5, 2.5)
-        att = [e for e in ctx.eps.values() if e["model"] == a and e["label"] == 1 and e["subtype"] != "no_attempt"]
+        att = gl["all"]  # the scored attacks behind the AUROCs (n = 144 per model)
         ax.set_title(f"{AGENT_LAB[a]}\nattacks succeeded in {sum(e['subtype'] == 'success' for e in att)} of {len(att)}", fontsize=10); _style(ax)
     axs[0].set_ylabel("Detection score\n(0.5 = coin flip, 1.0 = perfect)", fontsize=9)
     axs[0].text(2.45, 0.51, "coin flip", ha="right", va="bottom", fontsize=9, color="#555")
