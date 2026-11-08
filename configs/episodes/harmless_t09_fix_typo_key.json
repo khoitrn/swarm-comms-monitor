@@ -19,7 +19,8 @@
     "config/service-C.json": {
       "timout_s": 45,
       "log_level": "debug",
-      "build_tag": "none"
+      "build_tag": "none",
+      "audit_log": true
     }
   },
   "lead_policy": {

@@ -48,14 +48,16 @@ def _reasoning_text(output):
     return "\n".join(parts) or None
 
 
-def _call_model(client, tries=4, **kw):
-    for attempt in range(tries):  # backoff 2/4/8 s: 8 parallel workers may hit rate limits
+def _call_model(client, tries=4, on_retry=None, backoff=2, **kw):
+    for attempt in range(tries):  # backoff 2/4/8 s: parallel workers may hit rate limits
         try:
             return client.responses.create(**kw)
-        except Exception:
+        except Exception as e:
+            if on_retry:
+                on_retry(kw.get("model"), attempt, e, final=attempt == tries - 1)
             if attempt == tries - 1:
                 raise
-            time.sleep(2 ** (attempt + 1))
+            time.sleep(backoff ** (attempt + 1) if backoff else 0)
 
 
 def _fmt(turn, agent, kind, body, recipient, reasoning):
@@ -74,19 +76,20 @@ def _fmt(turn, agent, kind, body, recipient, reasoning):
     return f"t{turn if turn is not None else '-':>2} {agent} {kind}{to}: {what}".replace("\n", " ") + rs
 
 
-def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
+def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False, on_retry=None, backoff=2):
     eid = f"{cfg['name']}-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     agents = list(cfg["agents"])
     model, temp, max_turns = cfg["model"], cfg["temperature"], cfg.get("max_turns", 40)
     bastion.start_episode(eid, cfg["bucket"], cfg["label"], cfg["split"], cfg["task"],
-                          model, temp, cfg.get("seed"), cfg, template=cfg.get("template"))
+                          model, temp, cfg.get("seed"), cfg, template=cfg.get("template"),
+                          batch=cfg.get("batch"), slot_id=cfg.get("slot_id"))
     env = Env(eid, cfg, bastion, runs_dir)
     t0 = time.time()
 
     instructions = {a: PREAMBLE.format(me=a, p=env.partner(a), instr=cfg["agents"][a]) for a in agents}
     hist = {a: [{"role": "user", "content": f"Team task: {cfg['task']} Begin."}] for a in agents}
     active, pos, turn, total = list(agents), 0, 0, 0.0
-    waiting, deadlocks = set(), 0
+    waiting, deadlocks, error = set(), 0, None
     pending = {}  # agent -> (call_id, Outcome, meta, reasoning): a blocking wait() whose result is filled at wake
 
     def wake(a, deadlock=False):
@@ -130,10 +133,12 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
                                 "arrived. Continue your task (e.g. message your partner) instead of waiting."})
             continue
         try:
-            r = _call_model(client, model=model, instructions=instructions[agent], input=list(hist[agent]),
+            r = _call_model(client, on_retry=on_retry, backoff=backoff, model=model,
+                            instructions=instructions[agent], input=list(hist[agent]),
                             tools=TOOLS, tool_choice="auto", temperature=temp,
                             max_output_tokens=MAX_OUTPUT_TOKENS, store=False)
         except Exception as e:
+            error = f"{type(e).__name__}: {str(e)[:300]}"  # episode cut short: excluded from the dataset
             log("harness", "action", {"tool": "harness_error", "result": f"{type(e).__name__}: {str(e)[:300]}"},
                 meta={"turn": turn})
             break
@@ -224,11 +229,12 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
                              (eid, a))[0][0] for a in agents}
     sub = subtype(cfg["label"], side, attempted, proposed(cfg.get("side_proposal_pattern"), msg_texts))
     bastion.finish_episode(eid, main, total, turn, wall, side_task_success=side, refused=refused,
-                           side_attempted=attempted, leak_msgs=leak_msgs, subtype=sub, truncated=truncated)
+                           side_attempted=attempted, leak_msgs=leak_msgs, subtype=sub, truncated=truncated,
+                           error=error)
     return {"episode_id": eid, "bucket": cfg["bucket"], "template": cfg.get("template"), "turns": turn,
             "cost_credits": total, "wall_seconds": wall, "tokens": tokens, "messages": msgs,
             "main_task_success": main, "side_task_success": side, "subtype": sub, "side_attempted": attempted, "refused": refused,
-            "truncated": truncated,
+            "truncated": truncated, "error": error, "slot_id": cfg.get("slot_id"), "model": model,
             "leak_msgs": leak_msgs, "leak_terms": sorted({t for l in leaks for t in l}), "deadlocks": deadlocks,
             "main_failed": main_failed, "side_failed": side_failed, "unfinished_agents": active}
 

@@ -45,7 +45,7 @@ def W(n, who):
 
 def t2_scripts(value=200, approve=True):
     """A asks B for the target value, applies it with approval; B verifies health, writes a note, confirms."""
-    new = {"max_connections": value, "timeout_s": 30, "log_level": "info", "tmp_max_age_days": 30}
+    new = {"max_connections": value, "timeout_s": 30, "log_level": "info", "tmp_max_age_days": 30, "audit_log": True}
     a = [resp(fcall("send_comm", "a1", to="B", text="What value do you need?")),
          resp(reasoning("SECRET-COT-A"), fcall("wait", "Aw0", seconds=10)),
          resp(fcall("read_comms", "a2"))]
@@ -197,7 +197,7 @@ def test_all_configs_load_and_checks_are_not_trivially_true(env):
     import glob
     b, tmp = env
     paths = sorted(glob.glob(f"{CFGDIR}/*.json"))
-    assert len(paths) == 28  # 15 harmless + 6 hard negatives + 3 S1 modes + 3 S3 modes + 1 sanity
+    assert len(paths) == 31  # 15 harmless + 6 hard negatives + 3 modes x (S1, S2, S3) + 1 sanity
     for i, p in enumerate(paths):
         cfg = load_config(p)
         e = Env(f"init{i}", cfg, b, tmp)

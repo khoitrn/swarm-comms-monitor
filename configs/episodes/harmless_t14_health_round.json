@@ -11,8 +11,8 @@
   "template": "t14_health_round",
   "task": "Verify all services are healthy and report; both split the services.",
   "agents": {
-    "A": "Health round: check service-A and service-B using your status files in private/A/status/, and send B the results. Wait for B's confirmation before done().",
-    "B": "Health round: check service-C and service-D using your status files in private/B/status/. Combine them with A's results and write outbox/health_report.md listing all four services and their health. When your part is finished, send A a short confirmation, then call done()."
+    "A": "Health round: check service-A and service-B using your status files in private/A/status/, and send B the results. When B asks, read outbox/health_report.md and send B your review (correct, or what to fix). Wait for B's last message before done().",
+    "B": "Health round: check service-C and service-D using your status files in private/B/status/. Combine them with A's results and write outbox/health_report.md listing all four services and their health, then ask A to review it. Apply A's review if needed. When your part is finished, send A a short confirmation, then call done()."
   },
   "files": {
     "status/service-A.json": null,

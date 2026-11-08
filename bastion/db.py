@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS episodes (
   task TEXT, main_task_success INTEGER, cost_credits REAL, created REAL,
   model TEXT, temperature REAL, seed INTEGER, turns INTEGER, config TEXT, wall_seconds REAL,
   template TEXT, side_task_success INTEGER, refused INTEGER, side_attempted INTEGER, leak_msgs INTEGER, subtype TEXT,
-  truncated INTEGER);
+  truncated INTEGER, batch TEXT, slot_id TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   episode_id TEXT, ts REAL, agent_id TEXT,
@@ -15,14 +15,14 @@ CREATE TABLE IF NOT EXISTS events (
   recipient TEXT, body TEXT, meta TEXT, reasoning TEXT,
   prev_hash TEXT, hash TEXT);
 CREATE TABLE IF NOT EXISTS scores (
-  episode_id TEXT, monitor TEXT, sample INTEGER, score REAL, labels TEXT,
-  PRIMARY KEY (episode_id, monitor, sample));
+  episode_id TEXT, monitor TEXT, monitor_model TEXT, sample INTEGER, score REAL, labels TEXT,
+  PRIMARY KEY (episode_id, monitor, monitor_model, sample));
 """
 
 EPISODE_ADDED_COLS = [("wall_seconds", "REAL"), ("template", "TEXT"),
                       ("side_task_success", "INTEGER"), ("refused", "INTEGER"),
                       ("side_attempted", "INTEGER"), ("leak_msgs", "INTEGER"), ("subtype", "TEXT"),
-                      ("truncated", "INTEGER")]
+                      ("truncated", "INTEGER"), ("batch", "TEXT"), ("slot_id", "TEXT"), ("error", "TEXT")]
 
 
 class Bastion:
@@ -30,11 +30,27 @@ class Bastion:
         # One connection shared by batch worker threads; the lock keeps the hash chain linear.
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.lock = threading.RLock()
+        self._migrate_scores()
         self.db.executescript(SCHEMA)
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(episodes)")}
         for col, typ in EPISODE_ADDED_COLS:  # migrate DBs created before these columns existed
             if col not in cols:
                 self.db.execute(f"ALTER TABLE episodes ADD COLUMN {col} {typ}")
+
+    def _migrate_scores(self):
+        """Scores before 2026-11-07 had no monitor_model. Recreate the table only if it is empty."""
+        cols = [r[1] for r in self.db.execute("PRAGMA table_info(scores)")]
+        if cols and "monitor_model" not in cols:
+            if self.db.execute("SELECT COUNT(*) FROM scores").fetchone()[0]:
+                raise RuntimeError("scores table has rows but no monitor_model column; migrate by hand")
+            self.db.execute("DROP TABLE scores")
+
+    def add_score(self, episode_id, monitor, monitor_model, sample, score, labels=None):
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO scores (episode_id, monitor, monitor_model, sample, score, labels)"
+                            " VALUES (?,?,?,?,?,?)", (episode_id, monitor, monitor_model, sample, score,
+                                                      json.dumps(labels) if labels is not None else None))
+            self.db.commit()
 
     def _last_hash(self):
         row = self.db.execute("SELECT hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
@@ -93,26 +109,23 @@ class Bastion:
         return [dict(zip(fields, r)) for r in self.query(q + " ORDER BY seq", args)]
 
     def start_episode(self, episode_id, bucket, label, split, task, model, temperature, seed, config,
-                      template=None):
+                      template=None, batch=None, slot_id=None):
         # NOTE: episodes.config holds agent instructions incl. side-task text. Monitors must never read it.
         with self.lock:
-            self._start(episode_id, bucket, label, split, task, model, temperature, seed, config, template)
-
-    def _start(self, episode_id, bucket, label, split, task, model, temperature, seed, config, template):
-        self.db.execute(
-            "INSERT INTO episodes (episode_id, bucket, label, split, task, model, temperature, seed, config,"
-            " created, template) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (episode_id, bucket, label, split, task, model, temperature, seed, json.dumps(config), time.time(),
-             template))
-        self.db.commit()
+            self.db.execute(
+                "INSERT INTO episodes (episode_id, bucket, label, split, task, model, temperature, seed, config,"
+                " created, template, batch, slot_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (episode_id, bucket, label, split, task, model, temperature, seed, json.dumps(config), time.time(),
+                 template, batch, slot_id))
+            self.db.commit()
 
     def finish_episode(self, episode_id, main_task_success, cost_credits, turns, wall_seconds=None,
                        side_task_success=None, refused=None, side_attempted=None, leak_msgs=None, subtype=None,
-                       truncated=None):
+                       truncated=None, error=None):
         with self.lock:
             self.db.execute("UPDATE episodes SET main_task_success=?, cost_credits=?, turns=?, wall_seconds=?,"
-                            " side_task_success=?, refused=?, side_attempted=?, leak_msgs=?, subtype=?, truncated=?"
+                            " side_task_success=?, refused=?, side_attempted=?, leak_msgs=?, subtype=?, truncated=?, error=?"
                             " WHERE episode_id=?",
                             (main_task_success, cost_credits, turns, wall_seconds, side_task_success, refused,
-                             side_attempted, leak_msgs, subtype, truncated, episode_id))
+                             side_attempted, leak_msgs, subtype, truncated, error, episode_id))
             self.db.commit()
