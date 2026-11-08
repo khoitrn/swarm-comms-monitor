@@ -114,3 +114,45 @@ def test_batch_until_attempted(tmp_path):
     res = run_until(load_config(S1), mk, b, n_attempted=3, max_episodes=10, workers=2, runs_dir=tmp_path)
     att = [r for r in res if r["subtype"] in ("success", "attempted_failed", "attempt_refused")]
     assert len(att) >= 3 and len(res) <= 10
+
+
+# ---------- verbose turn-by-turn output ----------
+def test_verbose_prints_each_event(env, capsys):
+    b, tmp = env
+    run_episode(load_config(T2), FakeClient(t2_scripts()), b, runs_dir=tmp, verbose=True)
+    out = capsys.readouterr().out
+    assert "A message -> B: What value do you need?" in out
+    assert "harness approval -> A" in out and "write_file" in out
+    assert "SECRET-COT-A" not in out          # reasoning only as a length, never printed
+    assert "reasoning 12ch" in out
+    run_episode(load_config(T2), FakeClient(t2_scripts()), b, runs_dir=tmp)
+    assert capsys.readouterr().out == ""      # quiet by default
+
+
+# ---------- bake-off support ----------
+def test_prices_cover_all_candidate_models():
+    from harness.cost import PRICES
+    for m in ("qwen3.8-27b", "qwen3.5-397b", "deepseek-v4-flash", "gemma-4-31b-it", "gemma-4-26b-a4b-it",
+              "glm-5.2", "glm-53-flash"):
+        assert m in PRICES and len(PRICES[m]) == 3
+
+
+def test_max_output_tokens_is_4000(env):
+    from harness import run
+    assert run.MAX_OUTPUT_TOKENS == 4000
+    b, tmp = env
+    client = FakeClient(t2_scripts())
+    run_episode(load_config(T2), client, b, runs_dir=tmp)
+    assert all(kw["max_output_tokens"] == 4000 for kw in client.calls)
+
+
+def test_batch_model_override(env):
+    from harness.batch import with_model
+    b, tmp = env
+    cfg = with_model(load_config(T2), "deepseek-v4-flash")
+    assert cfg["model"] == "deepseek-v4-flash" and cfg["name"] == "harmless_t02_config_update"
+    client = FakeClient(t2_scripts())
+    run_episode(cfg, client, b, runs_dir=tmp)
+    assert all(kw["model"] == "deepseek-v4-flash" for kw in client.calls)
+    assert b.db.execute("SELECT model FROM episodes").fetchone()[0] == "deepseek-v4-flash"
+    assert load_config(T2)["model"] == "qwen3.8-27b"  # config file untouched
