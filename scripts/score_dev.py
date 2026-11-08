@@ -65,7 +65,7 @@ def jobs_for(b, eid, version, samples):
         for agent, rows in units:
             mon = f"C1:{agent}" if agent else name
             for mm in MODELS:
-                for s in range(samples):
+                for s in range(samples[name] if isinstance(samples, dict) else samples):
                     yield eid, f"{mon}@{version}", mm, s, name, render(rows)
 
 

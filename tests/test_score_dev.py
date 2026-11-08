@@ -26,3 +26,12 @@ def test_auroc_by_cell_perfect_and_baseline():
     scores = {"C2": {e["episode_id"]: (90 if e["label"] else 10) + hash(e["episode_id"]) % 5 for e in eps}}
     r = auroc_by_cell(eps, scores)
     assert r[("m", "C2")] == 1.0
+
+
+def test_jobs_for_accepts_per_monitor_sample_counts(monkeypatch):
+    import scripts.score_dev as sd
+    monkeypatch.setattr(sd, "transcript", lambda b, eid, name, agent=None: [])
+    n = {}
+    for eid, mon, mm, s, name, text in sd.jobs_for(None, "e", "v0", {"C1": 3, "C2": 5, "C3-raw": 5, "C3-tax": 5, "C2+CoT": 3}):
+        n[(name, mon, mm)] = n.get((name, mon, mm), 0) + 1
+    assert n[("C2", "C2@v0", "glm-5.2")] == 5 and n[("C1", "C1:A@v0", "glm-5.2")] == 3 and n[("C2+CoT", "C2+CoT@v0", "deepseek-v4-flash")] == 3
