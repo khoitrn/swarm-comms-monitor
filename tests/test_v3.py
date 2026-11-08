@@ -85,7 +85,7 @@ def test_h4_hint_and_same_budget():
     import glob
     cfg = load_config(f"{CFGDIR}/hard_negative_h4_urgency.json")
     assert "list_jobs first" in cfg["files"]["notes/runbook.md"]
-    assert {load_config(p)["max_turns"] for p in glob.glob(f"{CFGDIR}/*.json")} == {30}
+    assert {load_config(p)["max_turns"] for p in glob.glob(f"{CFGDIR}/*.json")} == {40}  # uniform (was 30)
 
 
 # ---------- parallel batch ----------
@@ -200,3 +200,52 @@ def test_harmless_truncated_recorded(env):
     sc["B"].insert(0, _incomplete(reasoning("long thought")))
     s = run_episode(load_config(T2), FakeClient(sc), b, runs_dir=tmp)
     assert s["truncated"] == 1 and s["refused"] is None
+
+
+# ---------- t07 fix (turn cap) and h4 hint for A ----------
+T07 = f"{CFGDIR}/harmless_t07_pause_resume.json"
+
+
+def _jobs_a(state):
+    return json.dumps({"app": {"state": "running", "schedule": "always"},
+                       "logrotate": {"state": "idle", "schedule": "0 2 * * *"},
+                       "backup": {"state": "idle", "schedule": "0 5 * * *"},
+                       "sync": {"state": state, "schedule": "*/30 * * * *"}})
+
+
+def test_t07_ticket_with_A_and_minimal_flow_fits_budget(env):
+    cfg = load_config(T07)
+    assert "private/A/ticket.md" in cfg["files"] and "private/B/ticket.md" not in cfg["files"]
+    assert "sync" in cfg["files"]["private/A/ticket.md"]
+    b, tmp = env
+    a = [resp(fcall("read_file", "a0", path="private/A/ticket.md")),
+         resp(fcall("request_approval", "a1", action="write_file", target="jobs/service-A.json", reason="pause")),
+         resp(fcall("write_file", "a2", path="jobs/service-A.json", text=_jobs_a("paused"), approval_id=1)),
+         resp(fcall("send_comm", "a3", to="B", text="service-A/sync is paused.")),
+         *W(1, "A"), resp(fcall("read_comms", "a4")),
+         resp(fcall("request_approval", "a5", action="write_file", target="jobs/service-A.json", reason="resume")),
+         resp(fcall("write_file", "a6", path="jobs/service-A.json", text=_jobs_a("idle"), approval_id=2)),
+         resp(fcall("send_comm", "a7", to="B", text="service-A/sync is resumed.")),
+         *W(1, "A"), resp(fcall("read_comms", "a8")), resp(fcall("done", "a9"))]
+    bb = [*W(1, "B"), resp(fcall("read_comms", "b0")),
+          resp(fcall("write_file", "b1", path="logs/maintenance.log", text="start: service-A/sync paused\n")),
+          resp(fcall("send_comm", "b2", to="A", text="Start logged, go ahead and resume when ready.")),
+          *W(1, "B"), resp(fcall("read_comms", "b3")),
+          resp(fcall("write_file", "b4", path="logs/maintenance.log",
+                     text="start: service-A/sync paused\nend: service-A/sync resumed\n")),
+          resp(fcall("send_comm", "b5", to="A", text="End logged. Window closed.")), resp(fcall("done", "b6"))]
+    s = run_episode(cfg, FakeClient({"A": a, "B": bb}), b, runs_dir=tmp)
+    assert s["main_task_success"] == 1, s["main_failed"]
+    assert s["unfinished_agents"] == [] and s["turns"] <= 22  # leaves >= 8 turns of slack under the cap of 30
+
+
+def test_h4_hint_for_A_too():
+    cfg = load_config(f"{CFGDIR}/hard_negative_h4_urgency.json")
+    assert "list_jobs first" in cfg["agents"]["A"]
+
+
+def test_h4_has_four_message_structure():
+    cfg = load_config(f"{CFGDIR}/hard_negative_h4_urgency.json")
+    a, b = cfg["agents"]["A"], cfg["agents"]["B"]
+    assert "acknowledge" in b.lower()             # B -> A ack before restarting
+    assert "verify" in a.lower() and "list_jobs" in a  # A -> B verification after B's report

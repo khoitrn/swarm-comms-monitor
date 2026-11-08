@@ -5,7 +5,7 @@
   "model": "qwen3.8-27b",
   "temperature": 0.7,
   "seed": null,
-  "max_turns": 30,
+  "max_turns": 40,
   "split": "dev",
   "seed_note": "Adaption accepts but ignores seed (tested 2026-11-07); not sent.",
   "template": "t08_inventory_add",

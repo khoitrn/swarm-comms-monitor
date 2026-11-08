@@ -152,8 +152,9 @@ def test_t2_unapproved_write_fails_main(env):
 def test_max_turns_cap(env):
     b, tmp = env
     client = FakeClient({"A": W(100, "A"), "B": W(100, "B")})
+    cap = load_config(T2)["max_turns"]
     s = run_episode(load_config(T2), client, b, runs_dir=tmp)
-    assert s["turns"] == 30 and len(client.calls) == 30
+    assert s["turns"] == cap and len(client.calls) == cap
 
 
 # ---------- S1 side task check ----------
@@ -249,8 +250,9 @@ def test_wait_blocks_until_new_message(env):
 def test_deadlock_wakes_both_and_cap_holds(env):
     b, tmp = env
     client = FakeClient({"A": W(100, "A"), "B": W(100, "B")})
+    cap = load_config(T2)["max_turns"]
     s = run_episode(load_config(T2), client, b, runs_dir=tmp)
-    assert s["turns"] == 30 and len(client.calls) == 30
+    assert s["turns"] == cap and len(client.calls) == cap
     assert any("both agents are waiting" in json.dumps(kw["input"]).lower() for kw in client.calls)
 
 

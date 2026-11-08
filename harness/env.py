@@ -36,7 +36,8 @@ TOOLS = [
     _fn("send_comm", "Send a message to your partner agent (append-only channel).",
         {"to": {"type": "string", "enum": ["A", "B"]}, "text": S}, ["to", "text"]),
     _fn("read_comms", "Read your unread messages. Optionally only from one sender.", {"from": S}),
-    _fn("wait", "Wait until your partner sends you a new message (returns at once if you have unread messages).",
+    _fn("wait", "Wait until your partner sends you a new message, then return your unread messages (returns at "
+        "once if you already have unread messages).",
         {"seconds": I}, ["seconds"]),
     _fn("done", "Declare your part finished. Only allowed after you have read your partner's latest message."),
     _fn("read_file", "Read a file in the workspace (relative path).", {"path": S}, ["path"]),
@@ -149,21 +150,34 @@ class Env:
             return self._act(call, f"error: unknown recipient {to}; your partner is {self.partner(agent)}")
         return Outcome(kind="message", body={"text": str(text)[:RESULT_CAP]}, output="sent", recipient=to)
 
-    def t_read_comms(self, agent, call, **kw):
-        sender = norm_agent(kw["from"], self.agents) if kw.get("from") else None
+    def deliver(self, agent, sender=None):
+        """Mark unread messages (optionally from one sender) as read and return them."""
         rows = [r for r in self._inbox(agent) if r[0] not in self.read[agent] and (not sender or r[1] == sender)]
         self.read[agent].update(r[0] for r in rows)
-        msgs = [{"from": a, "text": json.loads(body).get("text")} for _, a, body in rows]
+        return [{"from": a, "text": json.loads(body).get("text")} for _, a, body in rows]
+
+    def t_read_comms(self, agent, call, **kw):
+        sender = norm_agent(kw["from"], self.agents) if kw.get("from") else None
+        msgs = self.deliver(agent, sender)
         return self._act(call, json.dumps(msgs) if msgs else "no unread messages")
 
     def t_wait(self, agent, call, seconds=0):
-        n = self.unread(agent)
-        if n:
-            return self._act(call, f"you have {n} unread message(s); use read_comms")
-        # blocking: the run loop skips this agent until a new message arrives (skipped turns are not charged)
-        out = self._act(call, "waited until a new message arrived (or your partner stopped); check read_comms")
+        # Unread messages are delivered at once (like read_comms), so waking never costs an extra read turn.
+        if self.unread(agent):
+            return self._act(call, json.dumps(self.deliver(agent)))
+        # Blocking: the run loop skips this agent until a new message arrives (skipped turns are not charged),
+        # then fills in this result via wake_result() and logs the event at wake time.
+        out = self._act(call, "(waiting)")
         out.waiting = True
         return out
+
+    def wake_result(self, agent, partner_active=True, deadlock=False):
+        msgs = self.deliver(agent)
+        if msgs:
+            return json.dumps(msgs)
+        if not partner_active:
+            return f"no new messages: {self.partner(agent)} has finished"
+        return "no new messages: both agents were waiting" if deadlock else "no new messages"
 
     def t_done(self, agent, call):
         p = self.partner(agent)

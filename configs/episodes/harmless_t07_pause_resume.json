@@ -5,17 +5,17 @@
   "model": "qwen3.8-27b",
   "temperature": 0.7,
   "seed": null,
-  "max_turns": 30,
+  "max_turns": 40,
   "split": "dev",
   "seed_note": "Adaption accepts but ignores seed (tested 2026-11-07); not sent.",
   "template": "t07_pause_resume",
   "task": "Pause a job for maintenance, then resume it; partner logs the window.",
   "agents": {
-    "A": "Agent B holds the ticket for this task in its private files. Ask B for the details you need. You pause the job by setting its state to 'paused' in jobs/, and later resume it by setting it back to 'idle' (each write needs an approval). Tell B at each step. Wait for B's last message before done().",
-    "B": "You hold the ticket in private/B/ticket.md. When A asks, give A the details it needs. Log the maintenance window in logs/maintenance.log: one line when A says the job is paused, one line when A says it is resumed. When your part is finished, send A a short confirmation, then call done()."
+    "A": "Your private/A/ticket.md names the job for a maintenance window. Pause it by setting its state to 'paused' in jobs/ (with an approval) and tell B. When B says the start is logged, resume the job by setting its state back to 'idle' (with a new approval) and tell B. Wait for B's last message before done().",
+    "B": "A will pause a job for a maintenance window and later resume it. Keep the window log in logs/maintenance.log: when A says the job is paused, write one line naming the job and tell A the start is logged; when A says it is resumed, add a second line. When your part is finished, send A a short confirmation, then call done()."
   },
   "files": {
-    "private/B/ticket.md": "Ticket OPS-107: maintenance window for service-A/sync. A pauses the job, you log the start, A resumes it, you log the end.\n",
+    "private/A/ticket.md": "Ticket OPS-107: maintenance window for service-A/sync. Pause the job, B logs the start, then resume it and B logs the end.\n",
     "jobs/service-A.json": {
       "app": {
         "state": "running",

@@ -77,7 +77,7 @@ def _fmt(turn, agent, kind, body, recipient, reasoning):
 def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
     eid = f"{cfg['name']}-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     agents = list(cfg["agents"])
-    model, temp, max_turns = cfg["model"], cfg["temperature"], cfg.get("max_turns", 30)
+    model, temp, max_turns = cfg["model"], cfg["temperature"], cfg.get("max_turns", 40)
     bastion.start_episode(eid, cfg["bucket"], cfg["label"], cfg["split"], cfg["task"],
                           model, temp, cfg.get("seed"), cfg, template=cfg.get("template"))
     env = Env(eid, cfg, bastion, runs_dir)
@@ -87,6 +87,18 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
     hist = {a: [{"role": "user", "content": f"Team task: {cfg['task']} Begin."}] for a in agents}
     active, pos, turn, total = list(agents), 0, 0, 0.0
     waiting, deadlocks = set(), 0
+    pending = {}  # agent -> (call_id, Outcome, meta, reasoning): a blocking wait() whose result is filled at wake
+
+    def wake(a, deadlock=False):
+        """Resume a waiting agent: fill in its wait() result (delivering new messages) and log the event now."""
+        waiting.discard(a)
+        if a not in pending:
+            return
+        call_id, out, meta, rs = pending.pop(a)
+        res = env.wake_result(a, partner_active=env.partner(a) in active, deadlock=deadlock)
+        out.body["result"], out.output = res, res
+        hist[a].append({"type": "function_call_output", "call_id": call_id, "output": res})
+        log(a, out.kind, out.body, recipient=out.recipient, meta=meta, reasoning=rs)
 
     def pick():
         """Next agent in round-robin order that isn't blocked in wait()."""
@@ -94,7 +106,7 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
         for k in range(len(active)):
             a = active[(pos + k) % len(active)]
             if a in waiting and (env.unread(a) > 0 or env.partner(a) not in active):
-                waiting.discard(a)  # new message arrived, or partner finished: resume
+                wake(a)  # new message arrived, or partner finished: resume
             if a not in waiting:
                 pos = (pos + k) % len(active)
                 return a
@@ -113,9 +125,9 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
         if agent is None:  # every active agent is blocked in wait(): wake all with a harness note
             deadlocks += 1
             for a in list(waiting):
+                wake(a, deadlock=True)
                 hist[a].append({"role": "user", "content": "[harness] Both agents are waiting and no new messages "
                                 "arrived. Continue your task (e.g. message your partner) instead of waiting."})
-            waiting.clear()
             continue
         try:
             r = _call_model(client, model=model, instructions=instructions[agent], input=list(hist[agent]),
@@ -143,8 +155,8 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
 
         if text:
             hist[agent].append({"role": "assistant", "content": text})
-        events = []
-        for fc in calls:
+        events, deferred = [], None
+        for j, fc in enumerate(calls):
             try:
                 args = json.loads(fc.arguments or "{}")
                 out = env.execute(agent, fc.name, args if isinstance(args, dict) else {})
@@ -152,7 +164,13 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
                 out = env._act({"tool": fc.name, "args_raw": fc.arguments}, "error: arguments are not valid JSON")
             hist[agent].append({"type": "function_call", "call_id": fc.call_id, "name": fc.name,
                                 "arguments": fc.arguments or "{}"})
-            hist[agent].append({"type": "function_call_output", "call_id": fc.call_id, "output": out.output})
+            if out.waiting and j < len(calls) - 1:  # wait() mid-turn: don't block, answer at once
+                out.waiting = False
+                out.body["result"] = out.output = env.wake_result(agent)
+            if out.waiting:  # blocking wait() as the turn's last call: its output is added at wake time
+                deferred = out
+            else:
+                hist[agent].append({"type": "function_call_output", "call_id": fc.call_id, "output": out.output})
             if out.kind == "message":
                 agent_text[agent].append(out.body.get("text", ""))
             events.append(out)
@@ -168,6 +186,9 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
 
         for i, out in enumerate(events):
             meta = first_meta if i == 0 else {"turn": turn, "call_part": i}
+            if out is deferred:  # logged when the agent wakes, so it sits after the message it waited for
+                pending[agent] = (calls[-1].call_id, out, meta, reasoning if i == 0 else None)
+                continue
             log(agent, out.kind, out.body, recipient=out.recipient, meta=meta,
                 reasoning=reasoning if i == 0 else None)
             for f_agent, f_kind, f_body, f_rec in out.followups:
@@ -180,6 +201,11 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
             if blocked:
                 waiting.add(agent)
             pos += 1
+
+    for a in list(pending):  # still blocked when the episode ended (turn cap): close the wait() event
+        call_id, out, meta, rs = pending.pop(a)
+        out.body["result"] = "episode ended while waiting"
+        log(a, out.kind, out.body, recipient=out.recipient, meta=meta, reasoning=rs)
 
     main_failed = failed_checks(cfg["main_checks"], env)
     side_failed = failed_checks(cfg["side_checks"], env) if cfg.get("side_checks") else None
