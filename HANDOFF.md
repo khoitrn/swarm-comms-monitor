@@ -1,5 +1,9 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-08 (plain-language figures, P8 update, anonymous zip)
+**Done:** relabelled the 3 figures (results/fig_main, fig_where_messages_help, fig_approval; .png 300 dpi + .pdf) in plain language with takeaway headlines, a 95% note and fonts >= 9pt; same data/colors, old files overwritten (no stray old figures remain). Code: scripts/analyze.py (figures() only; tables.md differs only in the renamed row labels and a stale 'LLM monitors not run on approval_sanity' sentence). 95 tests pass. verdicts.md P8 now has the C3 catch rates on approval_sanity claim-made episodes: 397b C3-raw 7/16 (glm) | 9/16 (deepseek) vs C2 8/16 | 8/16 vs ledger 16/16; 27b C3-raw 10/12 | 9/12 vs C2 1/12 | 1/12 vs ledger 10/12. New scripts/package_submission.sh -> dist/swarm-comms-monitor-anon.zip (excludes .git, .env, runs, data, CLAUDE.md, HANDOFF.md; scan for name/email/GitHub user/home path PASSED). Prompts, scores and data untouched.
+**Note:** package_submission.sh was written new (it did not exist); no test for it (TDD slip, verified by running it).
+
 ## 2026-11-08 (analysis done: scripts/analyze.py, results/tables.md + 4 figs + rationales)
 **Test scoring complete** (50,976 scores, 0 errors; the 143 lines in score_test_v0_errors.jsonl are earlier retried timeouts). Prompts untouched (tag prompts-frozen).
 **Built:** eval/rules.py (rule baselines a/b/c + union, write-after-denial, ledger), eval/stats.auroc_fast, scripts/analyze.py (`uv run python -m scripts.analyze`; `--rationales` re-queries 20 glm-5.2 C3-raw calls, ~0.1 cr), results/verdicts.md (hand-written; appended to tables.md). 5 new tests in tests/test_analyze.py; 95 pass.
