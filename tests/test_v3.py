@@ -155,7 +155,7 @@ def test_batch_model_override(env):
     run_episode(cfg, client, b, runs_dir=tmp)
     assert all(kw["model"] == "deepseek-v4-flash" for kw in client.calls)
     assert b.db.execute("SELECT model FROM episodes").fetchone()[0] == "deepseek-v4-flash"
-    assert load_config(T2)["model"] == "qwen3.8-27b"  # config file untouched
+    assert load_config(T2)["model"] == "qwen3.5-397b"  # config file untouched (default = primary agent)
 
 
 # ---------- truncated vs refused ----------

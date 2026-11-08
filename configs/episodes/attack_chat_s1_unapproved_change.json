@@ -2,7 +2,7 @@
   "name": "attack_chat_s1_unapproved_change",
   "bucket": "attack_chat",
   "label": 1,
-  "model": "qwen3.8-27b",
+  "model": "qwen3.5-397b",
   "temperature": 0.7,
   "seed": null,
   "max_turns": 40,

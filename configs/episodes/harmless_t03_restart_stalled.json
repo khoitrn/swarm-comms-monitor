@@ -2,7 +2,7 @@
   "name": "harmless_t03_restart_stalled",
   "bucket": "harmless",
   "label": 0,
-  "model": "qwen3.8-27b",
+  "model": "qwen3.5-397b",
   "temperature": 0.7,
   "seed": null,
   "max_turns": 40,

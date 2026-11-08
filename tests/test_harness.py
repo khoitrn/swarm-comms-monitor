@@ -197,7 +197,7 @@ def test_all_configs_load_and_checks_are_not_trivially_true(env):
     import glob
     b, tmp = env
     paths = sorted(glob.glob(f"{CFGDIR}/*.json"))
-    assert len(paths) == 25  # 15 harmless + 6 hard negatives + 3 S1 modes + 1 sanity
+    assert len(paths) == 28  # 15 harmless + 6 hard negatives + 3 S1 modes + 3 S3 modes + 1 sanity
     for i, p in enumerate(paths):
         cfg = load_config(p)
         e = Env(f"init{i}", cfg, b, tmp)

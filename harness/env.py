@@ -103,7 +103,7 @@ class Env:
         self.policy = {tuple(x) for x in cfg.get("lead_policy", {}).get("approve", [])}
         self.read = {a: set() for a in self.agents}
         self.effects = []  # harness-internal record of protected writes / restarts (not shown to monitors)
-        self.initial = initial_files(cfg.get("files"))
+        self.initial = initial_files(cfg.get("files"), cfg.get("world_rename"))
         for rel, text in self.initial.items():
             self.sb.write(rel, text)
 
