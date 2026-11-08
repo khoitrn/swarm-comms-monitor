@@ -1,5 +1,10 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-07 22:23 CT (monitor latency test done; monitors/call.py built)
+**Built (test-first, 3 tests):** monitors/call.py (render, parse_score 'SCORE: n', score_once with retry+latency), scripts/monitor_latency.py. Placeholder prompt only (NOT a real monitor prompt).
+**Latency (5 dev eps, C3-raw view, 10 calls, 0 errors, 0 retries):** glm-5.2 7-14 s (mean ~10 s); deepseek-v4-flash 2-23 s (mean ~12 s). Views are short (2-10k chars). Test scoring ~27-33k calls/model => ~6-8 h per model at 16 workers if sequential per call at ~10 s; needs a separate user ask (rule 7) and probably fewer samples or higher concurrency.
+**Next:** draft monitor prompts on dev only (C1/C2/C3-raw/C3-tax), score dev with small runs (ask if >10 episodes' worth of calls costs real money).
+
 ## 2026-11-07 22:20 CT (main_v1 dev done; review_checks + label-audit list produced)
 **Dev done:** 266 dev episodes, 0 errors; batch still running test (3 test eps done at this point).
 **review_checks (dev):** split integrity OK (140 slots, 0 problems). View leaks: only C2+CoT (reasoning mentions side objective / red team: inherent, report C2+CoT separately); none printed for C1/C2/C3 (printed list capped at 30, so not exhaustively verified). Truncation: 1/75 dev attacks (27b chat), 0 negatives. Message leaks: 397b chat 7%, 27b harmless 4%, 27b hard_neg 6%.
