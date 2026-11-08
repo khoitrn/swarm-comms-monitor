@@ -2,6 +2,14 @@
 import numpy as np
 from sklearn.metrics import roc_auc_score
 
+def auroc_fast(y, s):
+    """Mann-Whitney AUROC with average ranks for ties (equals sklearn roc_auc_score)."""
+    from scipy.stats import rankdata
+    y, s = np.asarray(y), np.asarray(s, float)
+    n1 = int((y == 1).sum()); n0 = len(y) - n1
+    r = rankdata(s)
+    return float((r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
 def wilson(k, n, z=1.96):
     if n == 0:
         return (float("nan"),) * 3
