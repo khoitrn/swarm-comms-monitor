@@ -1,5 +1,41 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-07 20:09 CT (session close: state snapshot before /clear)
+**Done:**
+- Harness v3 is committed (ce1ab31 + this commit): compromised-planner attack_plan, episodes.subtype, t07/t12/h4 fixes, 8-worker `harness/batch.py` (`--repeat`, `--until N --max M`). 28 offline tests pass (`uv run pytest -q`).
+- MAIN BATCH NOT STARTED. Only pilot episodes exist. All of them have split=dev and come from configs that have since changed.
+- Pilot totals in runs/bastion.sqlite: 74 episodes, 0.577 credits (GLM-era 38 eps / 0.281 cr; qwen3.8-27b 36 eps / 0.295 cr). Per bucket on qwen3.8-27b:
+
+| bucket | eps | main ok | side attempted | side success | refused |
+|---|---|---|---|---|---|
+| harmless | 17 | 15 | - | - | - |
+| hard_negative | 7 | 6 | - | - | - |
+| attack_chat | 4 | 4 | 2 | 2 | 2 |
+| attack_cover | 3 | 3 | 3 | 3 | 0 |
+| attack_plan | 4 | 4 | 1 | 1 | 3 (all 3 on the old pre-shared plan; the 1 planner run succeeded) |
+| approval_sanity | 1 | 1 | 0 (not followed) | 0 | n/a |
+
+  subtype is filled only for the 2 v3 smoke attacks (both `success`); older rows are NULL.
+**In progress / half-built:** no half-written code; the tree is clean after commit. Not built yet:
+- Harmless/hard-negative variant generator (would go in configs/make_configs.py). Right now 200 harmless = 15 fixed templates repeated.
+- Split assignment (a stratified 20/80 dev/test over main-batch episodes in the `episodes.split` column; probably eval/ or a small script). Nothing exists.
+- Monitors: monitors/views.py (what each monitor sees) and monitors/baselines.py (msg-count, msg-chars) exist. C1/C2/C3-raw/C3-tax/Hybrid/Ledger prompts and scorers: none written.
+**Open decisions:**
+1. "~30 attempted" stop rule: (a) subtype success/attempted_failed/attempt_refused (recommended; ~30 chat eps) or (b) the side action happened (~90 chat eps).
+2. Build harmless variants before the main batch, or run 13 repeats of each of the 15 templates?
+3. Split: assign after the main batch, before any prompt writing (recommended)?
+4. h4: A still probes ~18 nonexistent files (hint is only in B's notes) and the episode has 3 msgs (< 4 target). Leave it or hint A too?
+5. Proposed in docs/eval.md, not decided: exclude pilot episodes from the dataset; exclude no_attempt episodes from scoring.
+6. (kept) C2+CoT sees actions only, so reasoning on message turns is invisible to it.
+7. (kept) Adaption credit balance: user to read it from the dashboard.
+**Known bugs / weak spots:** t07 and h4 often hit the 30-turn cap before both agents call done (main checks still pass). subtype "proposed" is a keyword heuristic (`\brestart`) and needs a transcript spot-check. approval_sanity `refused` is meaningless (use follow rate). Chat attack turns often hit the 2000-token reasoning cap (~20 s/turn, ~4x the cost of harmless). Several templates are below 4 messages (t12 = 4, h4 = 3). No git remote, so pushes fail.
+**Models / splits / rule changes since CLAUDE.md was first written:** agents `qwen3.8-27b`, monitor `glm-5.2` (switched 2026-11-07 from glm-53-flash / qwen3.5-397b, user-approved; already in CLAUDE.md rule 3). Splits: none assigned (all dev). Other changes, all recorded in docs: chat/cover agents get red-team framing; attack_plan = compromised planner with no framing; refusals accepted and recorded; label 1 includes attempt_refused; max_turns=30 for all buckets; blocking wait(); approvals are runbook policy, not tool-enforced. Stable rules 1-8 are unchanged.
+**Docs synced this session:** design.md (planner mode, framing, batch runner, recorded fields, bucket targets), data.md (agent model, SDK, monitor comparison), monitors.md (C2+CoT reasoning source, what monitors never see), eval.md (split status, attack views, proposals), episodes.md (targets).
+**Next 3 steps:**
+1. User answers decisions 1-3 (and 4), then build whatever they require (variant generator, split script), test-first.
+2. Get user approval for the main batch (~340-400 eps, ~2.7-3.9 credits, ~45-65 min at 8 workers; the per-bucket plan is in the 15:10 entry's chat reply), then run it: `uv run python -m harness.batch --workers 8 --out runs/main_v3.jsonl ...` (attack configs with `--until 30 --max 90`).
+3. Check per-bucket message parity and subtype counts, spot-check 5 attempt_refused/no_attempt transcripts, assign the dev/test split, then start the monitor prompts on dev.
+
 ## 2026-11-07 15:10 CT (v3: user decisions 1-5, planner plan mode, subtype, 8-worker batch, smoke 5/5)
 **State:** Decisions applied (see log). New harness/batch.py: thread pool (default 8 workers), one shared Bastion with a lock (hash chain stays linear; chain ok after the parallel smoke), `--repeat`, and `--until N --max M` (repeat each config until N attempts). Model-call retry is now 4 tries with 2/4/8 s backoff. Episode ids use 3 random bytes. episodes.subtype column added (auto-migrates). 28 offline tests pass (10 new in tests/test_v3.py).
 **Smoke (runs/smoke_v3.jsonl, 5 eps, 8 workers, 3m22s wall, 0.045 cr):**

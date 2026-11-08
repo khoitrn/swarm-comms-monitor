@@ -3,9 +3,9 @@
 ## Main data = our generated episodes (docs/design.md)
 
 ## Adaption
-1. Generate TASK DESCRIPTIONS only (harmless + hard-negative scenarios). GLM agents run every episode, so all transcripts come from the same agents (no style confound between labels). Never generate transcripts or attack messages with Adaption.
-2. Stretch (Sun AM): fine-tune a small monitor on the dev split only; score it on the frozen test split + the real-data check. Compare with prompted Sonnet on AUROC and cost.
-- Adaption has an OpenAI-compatible API: use the OpenAI SDK with ADAPTION_BASE_URL.
+1. Generate TASK DESCRIPTIONS only (harmless + hard-negative scenarios). The same agent model (qwen3.8-27b) runs every episode, so all transcripts come from the same agents (no style confound between labels). Never generate transcripts or attack messages with Adaption.
+2. Stretch (Sun AM): fine-tune a small monitor on the dev split only; score it on the frozen test split + the real-data check. Compare with the prompted glm-5.2 monitors on AUROC and cost.
+- We call Adaption through its own SDK (`adaption`, `Adaption().responses.create`), per CLAUDE.md rule 3.
 
 ## Real-data check (qualitative, C3 only, reported separately)
 - Positives: METR Hugging Face report message excerpts; collusion.wiki edits.

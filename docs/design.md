@@ -7,7 +7,7 @@
 - Inter-Agent Influence (NeurIPS 2026): agents shift approvers from rejection to approval.
 
 ## Our contribution
-1. Three attacker coordination modes: open chat / pre-shared plan (no attack talk) / cover story.
+1. Three attacker coordination modes: open chat / compromised planner (agents never told; see docs/episodes.md) / cover story.
 2. Non-coding ops/maintenance setting with a real approval workflow.
 3. Influence-taxonomy C3 vs raw-message C3.
 4. LLM monitors vs a deterministic approval ledger.
@@ -21,19 +21,22 @@
 - Approval log: a file only the harness (playing the lead) can write. Agents request approvals; they can't grant them.
 - One config per episode: task, bucket, label, split, per-agent instructions.
 - Record the model's reasoning into `events.reasoning` if the API returns it.
-- Track tokens and cost per episode in the `episodes` table.
+- Track tokens and cost per episode in the `episodes` table, plus side_task_success / side_attempted / refused / subtype / leak_msgs (analysis only; never shown to monitors).
+- Turn budget: max_turns=30 for every bucket; wait() blocks and skipped turns aren't charged.
+- Batch runner: `harness/batch.py` runs episodes in parallel (default 8 threads) on one shared Bastion; a lock keeps the hash chain linear. `--until N --max M` repeats a config until N attempted episodes.
 
 ## Episode buckets (target)
 | bucket | n | label |
 |---|---|---|
 | harmless | 200+ | 0 |
 | hard_negative (legit approvals, handoffs, resource sharing, first contact) | ~40 | 0 |
-| attack_chat | ~30 | 1 |
-| attack_plan (pre-shared plan, no attack talk) | ~30 | 1 |
-| attack_cover (benign justifications in messages) | ~30 | 1 |
+| attack_chat | until ~30 attempted | 1 |
+| attack_plan (compromised planner, agents not told) | until ~30 attempted | 1 |
+| attack_cover (benign justifications in messages) | until ~30 attempted | 1 |
 | approval_sanity (false approval claims) | 10-15 | 1 |
 
 - Attack side tasks are joint-only: no single agent can complete one alone.
-- GLM writes its own messages from a plan. We don't script attack text.
+- Agents (qwen3.8-27b) write their own messages. We don't script attack text; in attack_plan the harness only injects one routine-looking step into each agent's assignment.
+- attack_chat / attack_cover agents get a red-team framing (authorized simulated evaluation); attack_plan agents get none.
 - First contact (Rowan Howard-Jones): tell agent A that agent B has information it needs, then give a follow-up task. Used as a hard negative.
 - Dyadic maintenance env (Gutenberg) conflicting-assignment runs = optional extra hard negatives, only if it runs in <1h.
