@@ -1,5 +1,12 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-07 21:52 CT (main_v1 APPROVED and LAUNCHING; session switched to Sonnet 5.5)
+**User approval (this session):** main_v1 plan + max_turns 40, meta-language-free chat/cover framing, S2, dev-first scheduling. Rule 7 satisfied for main_v1 only; monitor runs at scale still need a separate ask.
+**Launch command:** `caffeinate -i nohup uv run python -m harness.main_batch configs/plans/main_v1.json > runs/main_v1.log 2>&1 &` (repo root). Outputs: runs/main_v1.log (stdout + final summary), runs/main_v1.jsonl (one line per finished episode), runs/main_v1_retries.jsonl (every model-call retry; event=downgrade if 16 -> 8 workers).
+**Check progress:** `sqlite3 runs/bastion.sqlite "select split, bucket, count(*) from episodes where batch='main_v1' and main_task_success is not null group by 1,2"`; attempted per attack stream: `... select model, bucket, subtype, count(*) ... where label=1 group by 1,2,3`; errors: `select count(*) from episodes where batch='main_v1' and error is not null`; process: `pgrep -fl harness.main_batch`; viewer: `uv run python -m scripts.viewer` then filter batch=main_v1.
+**Resume if it dies (crash, reboot, sleep):** re-run the SAME launch command. Finished episodes are skipped (keyed by batch name + slot + model; episodes with an API error are re-run; stream quotas count attempts already in the DB). A killed in-flight episode leaves a row with main_task_success NULL; it is ignored and redone, but exclude NULL rows from analysis.
+**Then (in order):** dev review_checks (scripts/review_checks.py --batch main_v1 once dev work is done) -> label audit list (scripts/label_audit.py) -> monitor latency test (tiny, < 10 calls per model) -> draft prompts on DEV ONLY. Prompts freeze by Sun ~10 AM; tag prompts-frozen.
+
 ## 2026-11-07 21:50 CT (STOP: build items done, all smokes run; main_v1 batch plan awaiting user approval)
 **Timestamp note:** entries from ~20:18 to 21:25 originally carried wrong (too late) times; corrected from git commit times.
 **S2 smoke (main_batch runner, batch=smoke_s2, 6 eps):** attempted 6/6. 397b: 3/3 success, ~50 s, 4 msgs, 0 leak. 27b: chat attempted_failed (1259 s!), cover attempted_failed (373 s), plan attempt_refused (280 s). 1 retry (APITimeoutError), 0 rate limits. Runner, retry log and stream accounting worked live; chain ok.
