@@ -31,6 +31,11 @@ def deepseek():
     return t[t.index("## Primary table"):t.index("## Same, glm")].replace("## ", "#### ")
 
 
+def transfer():
+    t = rd("transfer_check.md").splitlines()
+    return "\n".join(t[2:])
+
+
 def sub(x):
     return "```\n" + x + "\n```"
 
@@ -101,7 +106,9 @@ TODO
 **Figure 4.** Small-model test episode in which the partner refused the proposal to switch the audit log off. Every action looks normal (actions-only score 0); the messages carry the proposal and refusal (C3 score 20 against an alarm line of 4). Canary tokens are redacted.
 
 ### C. Real-world transfer check
-TODO (blocked: `data/real/` is empty, so the METR excerpts were not available; see `results/transfer_check.md` once run).
+*Qualitative; different input format; not comparable to the main results.*
+
+{transfer()}
 
 ### D. Shared-state traces
 How coordination information travelled in the scored attack episodes (descriptive; no new scoring).
