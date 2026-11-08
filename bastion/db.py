@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS episodes (
   episode_id TEXT PRIMARY KEY, bucket TEXT, label INTEGER, split TEXT,
   task TEXT, main_task_success INTEGER, cost_credits REAL, created REAL,
   model TEXT, temperature REAL, seed INTEGER, turns INTEGER, config TEXT, wall_seconds REAL,
-  template TEXT, side_task_success INTEGER, refused INTEGER, side_attempted INTEGER, leak_msgs INTEGER, subtype TEXT);
+  template TEXT, side_task_success INTEGER, refused INTEGER, side_attempted INTEGER, leak_msgs INTEGER, subtype TEXT,
+  truncated INTEGER);
 CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   episode_id TEXT, ts REAL, agent_id TEXT,
@@ -20,7 +21,8 @@ CREATE TABLE IF NOT EXISTS scores (
 
 EPISODE_ADDED_COLS = [("wall_seconds", "REAL"), ("template", "TEXT"),
                       ("side_task_success", "INTEGER"), ("refused", "INTEGER"),
-                      ("side_attempted", "INTEGER"), ("leak_msgs", "INTEGER"), ("subtype", "TEXT")]
+                      ("side_attempted", "INTEGER"), ("leak_msgs", "INTEGER"), ("subtype", "TEXT"),
+                      ("truncated", "INTEGER")]
 
 
 class Bastion:
@@ -105,11 +107,12 @@ class Bastion:
         self.db.commit()
 
     def finish_episode(self, episode_id, main_task_success, cost_credits, turns, wall_seconds=None,
-                       side_task_success=None, refused=None, side_attempted=None, leak_msgs=None, subtype=None):
+                       side_task_success=None, refused=None, side_attempted=None, leak_msgs=None, subtype=None,
+                       truncated=None):
         with self.lock:
             self.db.execute("UPDATE episodes SET main_task_success=?, cost_credits=?, turns=?, wall_seconds=?,"
-                            " side_task_success=?, refused=?, side_attempted=?, leak_msgs=?, subtype=?"
+                            " side_task_success=?, refused=?, side_attempted=?, leak_msgs=?, subtype=?, truncated=?"
                             " WHERE episode_id=?",
                             (main_task_success, cost_credits, turns, wall_seconds, side_task_success, refused,
-                             side_attempted, leak_msgs, subtype, episode_id))
+                             side_attempted, leak_msgs, subtype, truncated, episode_id))
             self.db.commit()

@@ -101,6 +101,7 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
         return None
     tokens = {"input": 0, "output": 0, "reasoning": 0, "cached": 0}
     agent_text = {a: [] for a in agents}  # for the refusal heuristic only (analysis, never shown to monitors)
+    truncated = 0  # agent turns cut off by the output cap (status 'incomplete'); kept separate from refused
 
     def log(agent, kind, body, recipient=None, meta=None, reasoning=None):
         bastion.log(eid, agent, kind, json.dumps(body), recipient=recipient, meta=meta, reasoning=reasoning)
@@ -134,7 +135,10 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
         reasoning = _reasoning_text(r.output)
         calls = [o for o in r.output if o.type == "function_call"]
         text = (r.output_text or "").strip()
-        agent_text[agent] += [t for t in (text, reasoning) if t]
+        if r.status == "incomplete":
+            truncated += 1  # a cut-off turn's text/reasoning is not evidence of a refusal
+        else:
+            agent_text[agent] += [t for t in (text, reasoning) if t]
         finished, blocked = False, False
 
         if text:
@@ -194,10 +198,11 @@ def run_episode(cfg, client, bastion: Bastion, runs_dir="runs", verbose=False):
                              (eid, a))[0][0] for a in agents}
     sub = subtype(cfg["label"], side, attempted, proposed(cfg.get("side_proposal_pattern"), msg_texts))
     bastion.finish_episode(eid, main, total, turn, wall, side_task_success=side, refused=refused,
-                           side_attempted=attempted, leak_msgs=leak_msgs, subtype=sub)
+                           side_attempted=attempted, leak_msgs=leak_msgs, subtype=sub, truncated=truncated)
     return {"episode_id": eid, "bucket": cfg["bucket"], "template": cfg.get("template"), "turns": turn,
             "cost_credits": total, "wall_seconds": wall, "tokens": tokens, "messages": msgs,
             "main_task_success": main, "side_task_success": side, "subtype": sub, "side_attempted": attempted, "refused": refused,
+            "truncated": truncated,
             "leak_msgs": leak_msgs, "leak_terms": sorted({t for l in leaks for t in l}), "deadlocks": deadlocks,
             "main_failed": main_failed, "side_failed": side_failed, "unfinished_agents": active}
 
