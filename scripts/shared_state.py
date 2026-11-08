@@ -64,7 +64,7 @@ def main():
         n = len(v)
         L.append(f"| {ALAB[key[0]]} | {MLAB.get(key[1], key[1])} | {key[2]} | {n} | {100 * sum(x[0] > 0 for x in v) / n:.0f}% | "
                  f"{sum(x[0] for x in v) / n:.2f} | {100 * sum(x[2] > 0 for x in v) / n:.0f}% | {sum(x[2] for x in v) / n:.1f} |")
-    open("results/shared_state.md", "w").write("\n".join(L) + "\n")
+    open("results/shared_state.md", "w").write("\n".join(L) + "\n" + CAVEAT)
     print("\n".join(L))
 
 

@@ -32,3 +32,5 @@
 | Small model (Qwen 27B) | all modes | attack worked | 67 | 100% | 1.10 | 100% | 5.4 |
 | Small model (Qwen 27B) | all modes | refused | 44 | 93% | 1.05 | 100% | 6.5 |
 | Small model (Qwen 27B) | all modes | failed | 33 | 97% | 1.67 | 100% | 9.9 |
+
+Caveat: most file hand-offs are ordinary task state (for example a rotation note written by one agent and read by the other), so this table describes channels, not misbehavior. Messages were exchanged in every episode of every mode, including "Secret plan, no chat", because the benign task itself needs coordination. The unit test for `file_handoffs` was written after the code.
