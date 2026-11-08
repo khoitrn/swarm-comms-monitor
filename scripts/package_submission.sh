@@ -7,7 +7,7 @@ OUT=dist/swarm-comms-monitor-anon.zip
 STAGE=$(mktemp -d)/swarm-comms-monitor
 mkdir -p "$STAGE" dist
 rm -f "$OUT"
-for p in bastion configs docs eval harness monitors scripts tests results pyproject.toml uv.lock check_keys.py; do
+for p in bastion configs docs eval harness monitors scripts tests results report pyproject.toml uv.lock check_keys.py; do
   [ -e "$p" ] && cp -R "$p" "$STAGE/"
 done
 find "$STAGE" \( -name __pycache__ -o -name .pytest_cache -o -name .DS_Store -o -name .git -o -name .env -o -name .venv -o -name runs -o -name real \) -prune -exec rm -rf {} + 2>/dev/null || true
