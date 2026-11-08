@@ -27,7 +27,7 @@ def parse_score(text):
     return int(v) if v == int(v) else v
 
 
-def score_once(client, model, system, transcript_text, tries=4, backoff=2, max_output_tokens=2000):
+def score_once(client, model, system, transcript_text, tries=4, backoff=2, max_output_tokens=6000):
     """Returns {score, latency_s, attempts, raw}. Retries API errors and unparseable outputs."""
     last = None
     for attempt in range(tries):
