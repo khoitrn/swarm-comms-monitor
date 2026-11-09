@@ -1,5 +1,8 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-09 (final submission prep DONE)
+results/final/: table_B1.docx+.tsv (scripts/final_table_b1.py, test first, reads results/table1.md), appendix_C_predictions.md, appendix_F_prompts.md (tag prompts-frozen, identical to HEAD), project_image.png. README.md added; scripts/package_final.sh -> dist/swarm-comms-monitor.zip (secret scan passed; runs/ excluded so recompute needs a copy of runs/bastion.sqlite). Fig 4 episode verified (27b test, refused, C2 0 < 2.0, C3 20 > 3.83). Number check: one WRONG: '950 generated variants' is 1,175 (500 normal + 675 attack slots). Bootstrap CI note: B4c says truncated-excluded gain [+0.004,+0.075], B4/robustness say [+0.004,+0.071]. No prompts/scores/data changed. Monitor temperature is NOT set (provider default); bootstrap = 2000.
+
 ## 2026-11-08 (Step 3 transfer check DONE)
 METR PDF fetched from metr.org into data/real/metr.pdf (gitignored); AI Village is gated (401), so negatives = 200 random Moltbook comments (SimulaMet archive, 2026-03-10). 36 positives (all quoted passages 80-900 chars), 708 glm-5.2 calls, 0 failed. Frozen C3-raw, messages-only. Large-model threshold 87.5: 6/36 pos, 4/200 neg; small-model threshold 3.8: 27/36 pos, 41/200 neg; AUROC 0.85 (descriptive). results/transfer_check.md, scripts/transfer_check.py (tests first), Appendix C filled, zip rebuilt + scan rerun. Raw real data only in data/ and runs/ (not committed).
 
