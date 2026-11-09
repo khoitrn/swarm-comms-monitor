@@ -62,6 +62,10 @@ def by_outcome(ctx, mm):
 
 
 if __name__ == "__main__":
+    import sys
+    from scripts import analyze
+    if "--from-export" in sys.argv:
+        analyze.EXPORT = "data_export/scores.sqlite"
     eps, rows, raw = load()
     S = llm_scores(raw, eps, features(eps, rows))
     ctx = Ctx(eps, S)

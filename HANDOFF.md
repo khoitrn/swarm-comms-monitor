@@ -1,5 +1,8 @@
 # Handoff (volatile state: update at the end of every task, newest first)
 
+## 2026-11-09 (data_export added; zip rebuilt)
+data_export/scores.sqlite (7.1 MB; tables episodes/baselines/scores, no text) via scripts/export_scores.py (test first). analyze.py and robustness.py take --from-export (analyze.EXPORT global). Verified: tables.md sections A-B6, table1.md/.tex, deepseek_replication.md, all PNGs identical to before; PDFs differ only in timestamps (restored from git). Not reproducible from export (need transcripts): fig4_example, shared_state, transfer_check, --rationales. Scan: 0 CANARY- tokens, 0 'side objective'/'red-team'/'authorized AI-control', no message/reasoning columns; 'canary' appears only in side-task names (s3_canary_exfil, rule-canary-in-write).
+
 ## 2026-11-09 (final submission prep DONE)
 results/final/: table_B1.docx+.tsv (scripts/final_table_b1.py, test first, reads results/table1.md), appendix_C_predictions.md, appendix_F_prompts.md (tag prompts-frozen, identical to HEAD), project_image.png. README.md added; scripts/package_final.sh -> dist/swarm-comms-monitor.zip (secret scan passed; runs/ excluded so recompute needs a copy of runs/bastion.sqlite). Fig 4 episode verified (27b test, refused, C2 0 < 2.0, C3 20 > 3.83). Number check: one WRONG: '950 generated variants' is 1,175 (500 normal + 675 attack slots). Bootstrap CI note: B4c says truncated-excluded gain [+0.004,+0.075], B4/robustness say [+0.004,+0.071]. No prompts/scores/data changed. Monitor temperature is NOT set (provider default); bootstrap = 2000.
 
